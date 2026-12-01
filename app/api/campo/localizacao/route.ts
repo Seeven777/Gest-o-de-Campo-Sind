@@ -7,7 +7,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function point(d:Record<string,unknown>){
  if(typeof d.lat!=='number'||typeof d.lon!=='number'||typeof d.accuracy!=='number')return null;
  const lat=d.lat,lon=d.lon,accuracy=d.accuracy;
- if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180||!Number.isFinite(accuracy)||accuracy<0||accuracy>10000)return null;
+ if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180||(lat===0&&lon===0)||!Number.isFinite(accuracy)||accuracy<0||accuracy>10000)return null;
  return {lat,lon,accuracy};
 }
 export async function GET(){
@@ -50,13 +50,26 @@ export async function POST(req:Request){
  const p=point(d);if(!p)return bad('GPS inválido. Ative a localização precisa e tente novamente.');
  if(action==='start'){
   if(d.consent!==true)return bad('É necessário autorizar o acompanhamento durante a jornada.',403);
-  await db().query(`insert into agent_live_presence(agent_id,route_id,active,consent_at,started_at,last_seen_at,last_position,accuracy_m)
-  values($1,$2,true,now(),now(),now(),ST_SetSRID(ST_MakePoint($4,$3),4326)::geography,$5)
-  on conflict(agent_id) do update set route_id=excluded.route_id,active=true,consent_at=now(),started_at=now(),stopped_at=null,
-  last_seen_at=now(),last_position=excluded.last_position,accuracy_m=excluded.accuracy_m,updated_at=now()`,
-  [u.id,route,p.lat,p.lon,p.accuracy]);
-  await db().query(`update routes set status='in_progress' where id=$1 and agent_id=$2 and status='published'`,[route,u.id]);
-  await db().query('insert into audit_logs(actor_id,action,details) values($1,$2,$3::jsonb)',[u.id,'gps.started',JSON.stringify({route_id:route})]);
+  const sql=db();
+  // Serialize starts by agent, not by route. Read committed sees the previous
+  // start after acquiring the profile row lock; no partial GPS/status writes.
+  const result=await sql.transaction([
+   sql.query('select auth_user_id from app_profiles where auth_user_id=$1 and is_active=true and role=\'agent\' for update',[u.id]),
+   sql.query(`select set_config('app.gps_start_allowed',case when
+    exists(select 1 from routes where id=$2 and agent_id=$1 and status in ('published','in_progress'))
+    and not exists(select 1 from routes where agent_id=$1 and id<>$2 and status='in_progress')
+    and not exists(select 1 from agent_live_presence where agent_id=$1 and route_id<>$2 and active=true and last_seen_at>now()-interval '2 minutes')
+    then 'yes' else 'no' end,true) as allowed`,[u.id,route]),
+   sql.query(`insert into agent_live_presence(agent_id,route_id,active,consent_at,started_at,last_seen_at,last_position,accuracy_m)
+    select $1,$2,true,now(),now(),now(),ST_SetSRID(ST_MakePoint($4,$3),4326)::geography,$5
+    where current_setting('app.gps_start_allowed',true)='yes'
+    on conflict(agent_id) do update set route_id=excluded.route_id,active=true,consent_at=now(),started_at=now(),stopped_at=null,
+    last_seen_at=now(),last_position=excluded.last_position,accuracy_m=excluded.accuracy_m,updated_at=now() returning agent_id`,[u.id,route,p.lat,p.lon,p.accuracy]),
+   sql.query(`update routes set status='in_progress' where id=$1 and agent_id=$2 and status='published' and current_setting('app.gps_start_allowed',true)='yes'`,[route,u.id]),
+   sql.query(`insert into audit_logs(actor_id,action,details)
+    select $1,'gps.started',jsonb_build_object('route_id',$2::uuid) where current_setting('app.gps_start_allowed',true)='yes'`,[u.id,route])
+  ],{isolationLevel:'ReadCommitted'});
+  if(result[1][0]?.allowed!=='yes'||!result[2].length)return bad('Já existe outra jornada em andamento. Solicite à central a conferência antes de iniciar uma nova rota.',409);
   return NextResponse.json({active:true});
  }
  if(action!=='ping')return bad('Ação inválida.');

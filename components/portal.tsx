@@ -7,6 +7,7 @@ import {RoleDock} from '@/components/role-dock';
 import {BrandMark} from '@/components/brand-mark';
 import {adminMenu,agentMenu,cadastroMenu,rhMenu} from '@/lib/menu';
 import {authClient} from '@/lib/auth/client';
+import {homeForRole,canOpenWorkspace} from '@/lib/workspace-access';
 type User={id:string;name:string;email:string;role:'admin'|'supervisor'|'agent'|'cadastro'|'rh'};
 export function Portal({title,subtitle,children,action,immersive=false}:{title:string;subtitle?:string;children:React.ReactNode;action?:React.ReactNode;immersive?:boolean}){
  const [user,setUser]=useState<User|null>(null),[loading,setLoading]=useState(true),[sessionError,setSessionError]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[collapsed,setCollapsed]=useState(false),[moreOpen,setMoreOpen]=useState(false);
@@ -23,9 +24,7 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
     if(!live)return;
     if(!data?.user){setSessionError(true);return}
     setSessionError(false);setUser(data.user);
-    if(data.user.role==='agent'&&pathname==='/dashboard')router.replace('/agente');
-    if(data.user.role==='cadastro'&&!['/cadastros','/configuracoes'].includes(pathname))router.replace('/cadastros');
-    if(data.user.role==='rh'&&!['/reembolsos','/configuracoes'].includes(pathname))router.replace('/reembolsos');
+    if(!canOpenWorkspace(data.user.role,pathname))router.replace(homeForRole(data.user.role));
    })
    .catch(()=>{if(live)setSessionError(true)})
    .finally(()=>{if(live)setLoading(false)});
@@ -47,8 +46,7 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
   {sessionError&&<button type="button" className="button" onClick={()=>{setLoading(true);setRetry(n=>n+1)}}>Tentar novamente</button>}
   <Link className="button" href="/login">Ir para o acesso</Link>
  </div>;
- if(rh&&!['/reembolsos','/configuracoes'].includes(pathname))return <div className="loading-screen"><BrandMark size={45}/><p>Direcionando para a área do RH...</p></div>;
- if(registrar&&!['/cadastros','/configuracoes'].includes(pathname))return <div className="loading-screen"><BrandMark size={45}/><p>Direcionando para a área de cadastro...</p></div>;
+ if(!canOpenWorkspace(user.role,pathname))return <div className="loading-screen"><BrandMark size={45}/><p>Direcionando para seu espaço de trabalho…</p><Link href={homeForRole(user.role)}>Voltar à minha área</Link></div>;
  return <div className={`app-shell ${collapsed?'collapsed':''} ${immersive?'journey-shell':''}`}>
   <aside className={`side ${drawer?'shown':''}`}>
     <div className="side-head"><Link href={agent?'/agente':registrar?'/cadastros':rh?'/reembolsos':'/dashboard'} className="brand"><BrandMark size={42}/><div><strong>SindPetshop<span>-SP</span></strong><small>Campo & Território</small></div></Link><button className="icon-btn side-close" aria-label="Fechar" onClick={()=>setDrawer(false)}><X size={19}/></button></div>

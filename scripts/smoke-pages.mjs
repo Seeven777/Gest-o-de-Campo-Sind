@@ -9,7 +9,8 @@ const pages=[
  '/', '/login', '/aguardando', '/redefinir-senha', '/convite',
  '/dashboard','/agente','/empresas','/campanhas','/cadastros',
  '/rotas','/visitas','/validacoes','/reembolsos',
- '/mapa','/localizacoes','/equipes','/relatorios','/importacoes','/configuracoes','/limpeza'
+ '/mapa','/localizacoes','/equipes','/relatorios','/importacoes','/configuracoes','/limpeza',
+ '/rotas/00000000-0000-4000-8000-000000000001','/campo/00000000-0000-4000-8000-000000000001'
 ];
 const assets=['/sind-login-desktop.webp','/sind-login-mobile.webp'];
 async function check(path){

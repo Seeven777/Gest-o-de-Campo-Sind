@@ -25,7 +25,7 @@ function leaflet(){
   const resolveLoaded=()=>w.L?resolve(w.L):reject(Error('Falha ao iniciar o mapa.'));
   if(existing){js.addEventListener('load',resolveLoaded,{once:true});js.addEventListener('error',()=>reject(Error('Sem conexão para carregar o mapa.')),{once:true})}
   else{js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';js.async=true;js.dataset.fieldLeaflet='1';js.onload=resolveLoaded;js.onerror=()=>reject(Error('Sem conexão para carregar o mapa.'));document.head.appendChild(js)}
- }).catch(e=>{loading=null;throw e});
+ }).catch(e=>{loading=null;document.querySelector('script[data-field-leaflet]')?.remove();throw e});
  return loading;
 }
 type Props={
@@ -46,7 +46,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   leafletApi=useRef<LApi|null>(null),markers=useRef(new Map<string,Layer>()),legLayer=useRef<Layer|null>(null),legOutline=useRef<Layer|null>(null),
   directionLayer=useRef<Layer|null>(null),directionOutline=useRef<Layer|null>(null),lastCenter=useRef(0),callback=useRef(onManualPan);
  useEffect(()=>{callback.current=onManualPan},[onManualPan]);
- const [error,setError]=useState(''),[ready,setReady]=useState(false);
+ const [error,setError]=useState(''),[ready,setReady]=useState(false),[retryMap,setRetryMap]=useState(0);
  const completedKey=completedIds.join(',');
  const target=useMemo(()=>plan.points.find(p=>p.id===targetId),[plan.points,targetId]);
  const pos=useRef(current);useEffect(()=>{pos.current=current},[current]);
@@ -89,7 +89,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   return()=>{disposed=true;cleanupRef.current?.();cleanupRef.current=null;map.current?.remove();map.current=null;lastCenter.current=0;gpsMarker.current=null;gpsAccuracy.current=null;legLayer.current=null;legOutline.current=null;directionLayer.current=null;directionOutline.current=null;markers.current.clear();leafletApi.current=null};
  // A montagem do mapa depende da rota, mas não deve reiniciar a cada ping, alteração de etapa ou check-in.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[plan,kind,immersive]);
+ },[plan,kind,immersive,retryMap]);
  const cleanupRef=useRef<null|(()=>void)>(null);
  useEffect(()=>{
   if(!ready||!leafletApi.current)return;
@@ -128,8 +128,8 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   const L=leafletApi.current,instance=map.current,latlng=[current.lat,current.lon];
   if(!gpsMarker.current)gpsMarker.current=L.marker(latlng,{icon:gpsIcon(L,current.heading)}).addTo(instance);
   else{gpsMarker.current.setLatLng(latlng);gpsMarker.current.setIcon(gpsIcon(L,current.heading))}
-  if(!gpsAccuracy.current)gpsAccuracy.current=L.circle(latlng,{radius:Math.max(15,Math.min(300,current.accuracy)),weight:1,color:'#267bcb',fillColor:'#458adc',fillOpacity:.1}).addTo(instance);
-  else {gpsAccuracy.current.setLatLng(latlng);gpsAccuracy.current.setRadius?.(Math.max(15,Math.min(300,current.accuracy)))}
+  if(!gpsAccuracy.current)gpsAccuracy.current=L.circle(latlng,{radius:Math.max(0,current.accuracy),weight:1,color:'#267bcb',fillColor:'#458adc',fillOpacity:.1}).addTo(instance);
+  else {gpsAccuracy.current.setLatLng(latlng);gpsAccuracy.current.setRadius?.(Math.max(0,current.accuracy))}
   if(follow&&Date.now()-lastCenter.current>1800){
    if(!lastCenter.current)instance.setView(latlng,16,{animate:false});
    else instance.panTo(latlng,{animate:true,duration:.35});
@@ -159,7 +159,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   if(zoomCommand.delta===1)map.current.zoomIn();else map.current.zoomOut();
  },[zoomCommand,ready]);
  return <div className={'field-map-wrap'+(immersive?' field-map-wrap-immersive':'')}>
-  {error&&<p role="alert" className="field-warning" style={{position:'absolute',zIndex:1100,top:12,left:12,right:12}}>{error}</p>}
+  {error&&<div role="alert" className="field-warning" style={{position:'absolute',zIndex:1100,top:12,left:12,right:12}}>{error} <button type="button" onClick={()=>setRetryMap(n=>n+1)}>Recarregar mapa</button></div>}
   <div ref={element} className={'field-map'+(immersive?' field-map-immersive':compact?' field-map-compact':'')}
    role="region" aria-label={kind==='agent'?'Mapa de acompanhamento dos agentes':'Mapa interativo com as paradas, rota viária e posição atual. Arraste para explorar e use Centralizar para retomar o GPS.'}/>
   <style jsx global>{`.field-pin{background:#f36b24;color:white;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 12px #0004;font-weight:800;text-align:center;line-height:34px;font-size:16px}.field-pin-active{background:#17583d;box-shadow:0 0 0 6px #ff9f605e,0 3px 12px #0004}.field-pin-done{background:#7a8e83}.field-pin-agent{background:#1f76d2}.field-position-dot{border-radius:50%;background:#327cda4f;padding:5px;box-sizing:border-box;box-shadow:0 2px 12px #255f9a88}.field-position-dot .field-position-arrow{display:block;width:100%;height:100%;background:#2675d9;border:3px solid #fff;border-radius:50%;position:relative}.field-position-dot .field-position-arrow:after{content:'';position:absolute;width:8px;height:10px;background:#fff;clip-path:polygon(50% 0,0 100%,100% 100%);left:50%;top:4px;transform:translateX(-50%)}.field-map-wrap-immersive .leaflet-container{touch-action:pan-x pan-y}`}</style>

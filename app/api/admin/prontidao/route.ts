@@ -12,6 +12,7 @@ export async function GET(){
  try{
   const schema=await getSchemaReadiness();
   const [counts]=await db().query(`select count(*)::int as missing from route_stops s join routes r on r.id=s.route_id join establishments e on e.id=s.establishment_id where r.status in ('published','in_progress') and (e.position is null or (ST_X(e.position::geometry)=0 and ST_Y(e.position::geometry)=0)) and not exists(select 1 from visits v where v.stop_id=s.id and v.checkout_at is not null)`);
+  const [conflicts]=await db().query(`select count(*)::int as agents from (select agent_id from routes where status='in_progress' group by agent_id having count(*)>1) duplicated`);
   const checks=[
     {label:'Migração 008 — confirmação sindical',ready:schema.cadastro&&schema.rolesCadastro},
     {label:'Migração 009 — RH e reembolsos',ready:schema.rh&&schema.rolesRh},
@@ -19,6 +20,7 @@ export async function GET(){
     {label:'Fotografia privada — credencial configurada (requer teste real)',ready:isConfiguredService(process.env.BLOB_READ_WRITE_TOKEN,'blob')},
     {label:'Navegação externa — credencial configurada (requer teste real)',ready:isConfiguredService(process.env.OPENROUTESERVICE_API_KEY,'routing')},
     {label:'Limpeza automática de evidências — credencial configurada',ready:isConfiguredService(process.env.CRON_SECRET,'cron')},
+    {label:'Jornada única por agente — '+Number(conflicts?.agents??0)+' conflitos',ready:Number(conflicts?.agents??0)===0},
     {label:'Endereços nas rotas ativas — '+Number(counts?.missing??0)+' sem coordenadas',ready:Number(counts?.missing??0)===0},
   ];
   const ready=checks.every(c=>c.ready);

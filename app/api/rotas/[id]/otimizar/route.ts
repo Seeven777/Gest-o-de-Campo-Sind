@@ -1,6 +1,8 @@
 import {NextResponse} from 'next/server';
 import {currentIdentity} from '@/lib/access';
 import {db} from '@/lib/db';
+import {isConfiguredService} from '@/lib/release-readiness';
+import {validMapPosition} from '@/lib/field-map-direction';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -33,15 +35,15 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const body=await req.json().catch(()=>({}));
  const start=body.start;
  const origin=(start&&Number.isFinite(start.lat)&&Number.isFinite(start.lon)&&Math.abs(start.lat)<=90&&Math.abs(start.lon)<=180)?[Number(start.lon),Number(start.lat)] as Coordinates:null;
- const token=process.env.OPENROUTESERVICE_API_KEY;
- if(!token)return fail('O mapa otimizado precisa da variável OPENROUTESERVICE_API_KEY na Vercel.',503);
+ const token=process.env.OPENROUTESERVICE_API_KEY||'';
+ const providerReady=isConfiguredService(token,'routing');
  // Geocodificação pontual e sob demanda, limitada para evitar consumo excessivo de créditos.
  let geocoded=0;
  let attempts=0;
  const missing:string[]=[];
  for(const stop of stops){
-  if(stop.lat!==null&&stop.lon!==null&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon)))continue;
-  if(attempts>=6){missing.push(stop.legal_name);continue}
+  if(stop.lat!==null&&stop.lon!==null&&validMapPosition({lat:Number(stop.lat),lon:Number(stop.lon)}))continue;
+  if(!providerReady||attempts>=3){missing.push(stop.legal_name);continue}
   const query=[stop.street,stop.street_number,stop.city,stop.state,stop.postal_code,'Brasil'].filter(Boolean).join(', ');
   if(!stop.street||!stop.city){missing.push(stop.legal_name);continue}
   try{
@@ -49,19 +51,20 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
    const url='https://api.openrouteservice.org/geocode/search?'+new URLSearchParams({text:query,size:'1','boundary.country':'BRA'});
    const result=await ors(url,{},token);
    const coords=result?.features?.[0]?.geometry?.coordinates as number[]|undefined;
-   if(!coords||!Number.isFinite(coords[0])||!Number.isFinite(coords[1])){missing.push(stop.legal_name);continue}
+   if(!coords||!validMapPosition({lat:coords[1],lon:coords[0]})){missing.push(stop.legal_name);continue}
    stop.lon=coords[0];stop.lat=coords[1];geocoded++;
    // Coordenadas aproximadas para reutilização nas próximas consultas.
    await db().query('update establishments set position=ST_SetSRID(ST_MakePoint($2,$3),4326)::geography where id=(select establishment_id from route_stops where id=$1) and position is null',[stop.id,stop.lon,stop.lat]);
   }catch{missing.push(stop.legal_name)}
  }
- const unresolved=stops.filter(s=>s.lat===null||s.lon===null||!Number.isFinite(Number(s.lat))||!Number.isFinite(Number(s.lon)))
+ const unresolved=stops.filter(s=>s.lat===null||s.lon===null||!validMapPosition({lat:Number(s.lat),lon:Number(s.lon)}))
  .map(s=>({id:s.id,name:s.trade_name||s.legal_name,address:[s.street,s.street_number,s.city,s.state,s.postal_code].filter(Boolean).join(', ')}));
- const located=stops.filter(s=>s.lat!==null&&s.lon!==null&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon)));
- if(unresolved.length&&geocoded>0&&attempts>=6)return NextResponse.json({retryable:true,remaining:unresolved.length,geocoded,missing:unresolved},{status:422});
+ const located=stops.filter(s=>s.lat!==null&&s.lon!==null&&validMapPosition({lat:Number(s.lat),lon:Number(s.lon)}));
+ if(unresolved.length&&geocoded>0&&attempts>=3)return NextResponse.json({retryable:true,remaining:unresolved.length,geocoded,missing:unresolved},{status:422});
  if(!located.length)return NextResponse.json({error:'Nenhuma empresa possui coordenadas. Revise os endereços.',missing:unresolved},{status:422});
  const coords=located.map(s=>[Number(s.lon),Number(s.lat)] as Coordinates);
  const common={points:located.map(s=>({id:s.id,lat:Number(s.lat),lon:Number(s.lon)})),missing:unresolved,partial:unresolved.length>0,total:stops.length,located:located.length,geocoded,origin:origin?{lat:origin[1],lon:origin[0]}:null};
+ if(!providerReady)return NextResponse.json({...common,order:located.map(s=>s.id),geometry:{type:'LineString',coordinates:[]},distance_m:null,duration_s:null,estimated:false,route_warning:'Navegação interna não configurada. Os pontos são reais; use o Waze para o caminho pelas ruas.'},{headers:{'Cache-Control':'no-store'}});
  if(coords.length===1&&!origin)return NextResponse.json({...common,order:[located[0].id],geometry:{type:'LineString',coordinates:coords},distance_m:0,duration_s:0,estimated:true});
  let stage:'optimization'|'directions'='optimization';
  try{
