@@ -19,16 +19,16 @@ type Event={id:number;action:string;before_status:string|null;after_status:strin
 type Summary={total:number;awaiting_paper:number;in_review:number;approved:number;awaiting_ack:number;legacy_paid:number;disputed:number;acknowledged:number};
 const categories:Record<string,string>={fuel:'Combustível',food:'Alimentação',toll:'Pedágio',parking:'Estacionamento',lodging:'Hospedagem',other:'Outro gasto autorizado'};
 const statuses:Record<string,string>={draft:'Rascunho',submitted:'Aguardando nota física',receipt_received:'Nota recebida pelo RH',accounting_review:'Em conferência contábil',approved:'Aprovado para pagamento',returned:'Correção solicitada',rejected:'Reprovado',paid:'Pagamento informado pelo RH'};
-const eventNames:Record<string,string>={submitted:'Solicitação criada',receive:'Nota física recebida',send_accounting:'Enviado à contabilidade',approve:'Aprovação contábil registrada',return:'Devolvido para correção',reject:'Reprovado',pay:'Pagamento informado',acknowledge:'Recebimento confirmado pelo agente',contest:'Pagamento contestado',resolve_dispute:'Contestação respondida',resubmit:'Solicitação corrigida e reenviada'};
-const actions:Record<string,string>={receive:'Registrar nota recebida',send_accounting:'Encaminhar à contabilidade',approve:'Registrar aprovação contábil',return:'Devolver para correção',reject:'Reprovar',pay:'Registrar pagamento efetuado',resolve_dispute:'Responder contestação',acknowledge:'Confirmar que recebi',contest:'Contestar pagamento',resubmit:'Reenviar solicitação'};
+const eventNames:Record<string,string>={review:'Conferência e aprovação registradas',submitted:'Solicitação criada',receive:'Nota física recebida',send_accounting:'Enviado à contabilidade',approve:'Aprovação contábil registrada',return:'Devolvido para correção',reject:'Reprovado',pay:'Pagamento informado',acknowledge:'Recebimento confirmado pelo agente',contest:'Pagamento contestado',resolve_dispute:'Contestação respondida',resubmit:'Solicitação corrigida e reenviada'};
+const actions:Record<string,string>={review:'Conferir e aprovar',receive:'Registrar somente a nota',send_accounting:'Encaminhar à contabilidade',approve:'Registrar aprovação contábil',return:'Devolver para correção',reject:'Reprovar',pay:'Registrar pagamento efetuado',resolve_dispute:'Responder contestação',acknowledge:'Confirmar que recebi',contest:'Contestar pagamento',resubmit:'Reenviar solicitação'};
 const fmt=(n:unknown)=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const date=(v:string|null)=>v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—';
 const day=(v:string)=>v?.slice(0,10).split('-').reverse().join('/')||'—';
 const today=()=>new Date().toLocaleDateString('sv-SE');
 
 export default function Reembolsos(){
- const [role,setRole]=useState<Role|null>(null),[currentUserId,setCurrentUserId]=useState(''),[routes,setRoutes]=useState<RouteOption[]>([]);
- const requestKey=useRef<string|null>(null);
+ const [role,setRole]=useState<Role|null>(null),[currentUserId,setCurrentUserId]=useState(''),[currentUserName,setCurrentUserName]=useState(''),[routes,setRoutes]=useState<RouteOption[]>([]);
+ const requestKey=useRef<string|null>(null),actionFlight=useRef(false);
  const [rows,setRows]=useState<Expense[]>([]),[summary,setSummary]=useState<Summary>({total:0,awaiting_paper:0,in_review:0,approved:0,awaiting_ack:0,legacy_paid:0,disputed:0,acknowledged:0});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [page,setPage]=useState(1),[hasMore,setHasMore]=useState(false),[statusFilter,setStatusFilter]=useState('');
@@ -47,7 +47,7 @@ export default function Reembolsos(){
   (async()=>{try{
    const me=await fetch('/api/me',{cache:'no-store'});const data=await me.json();
    if(!me.ok)throw Error(data.error||'Faça login novamente.');
-   if(live){setRole(data.user.role);setCurrentUserId(String(data.user.id||''))}
+   if(live){setRole(data.user.role);setCurrentUserId(String(data.user.id||''));setCurrentUserName(String(data.user.name||data.user.full_name||''))}
    if(data.user.role==='agent'){
     const resp=await fetch('/api/rotas',{cache:'no-store'});const d=await resp.json();
     if(!resp.ok)throw Error(d.error||'Não foi possível consultar suas rotas.');
@@ -92,16 +92,16 @@ export default function Reembolsos(){
   setActive({id:x.id,action});setChecked(false);setError('');setNotice('');
   setFields({invoice_reference:x.invoice_reference||'',invoice_recipient_cnpj:x.invoice_recipient_cnpj||'',invoice_issuer_cnpj:x.invoice_issuer_cnpj||'',invoice_access_key:x.invoice_access_key||'',
    archive_reference:x.physical_archive_reference||'',paid_amount:String(x.approved_amount||x.amount),
-   payment_date:today(),payment_method:'pix',payment_reference:'',accounting_contact:'',
-   accounting_reference:'',note:'',resolution_reference:'',amount:String(x.amount),description:x.description||''});
+   payment_date:today(),payment_method:'pix',payment_reference:'',accounting_contact:x.accounting_contact||currentUserName,
+   accounting_reference:x.accounting_reference||'',note:'',resolution_reference:'',amount:String(x.amount),description:x.description||''});
  }
  async function perform(x:Expense,action:string){
-  if(busy)return;
-  setBusy(true);setError('');setNotice('');
+  if(busy||actionFlight.current)return;
+  actionFlight.current=true;setBusy(true);setError('');setNotice('');
   try{
    const body:Record<string,unknown>={id:x.id,action,...fields};
-   if(action==='receive')body.recipient_checked=checked;
-   if(action==='approve')body.accounting_checked=checked;
+   if(action==='receive'||action==='review'&&x.approval_status==='submitted')body.recipient_checked=checked;
+   if(action==='approve'||action==='review')body.accounting_checked=checked;
    if(action==='pay'){body.paid_amount=Number(fields.paid_amount);body.payment_executed=checked}
    if(action==='resubmit')body.amount=Number(fields.amount);
    const r=await fetch('/api/despesas',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -109,7 +109,7 @@ export default function Reembolsos(){
    setNotice((actions[action]||'Movimentação')+' — registro salvo com histórico.');
    setActive(null);setChecked(false);setHistoryId(null);await load();
   }catch(e){setError(e instanceof Error?e.message:'Falha na operação.')}
-  finally{setBusy(false)}
+  finally{actionFlight.current=false;setBusy(false)}
  }
  async function showHistory(id:string){
   if(historyId===id){setHistoryId(null);return}
@@ -126,9 +126,8 @@ export default function Reembolsos(){
    return [];
   }
   if(!rh||x.agent_id===currentUserId)return [];
-  if(x.approval_status==='submitted')return ['receive','return','reject'];
-  if(x.approval_status==='receipt_received')return ['send_accounting','return','reject'];
-  if(x.approval_status==='accounting_review')return ['approve','return','reject'];
+  if(x.approval_status==='submitted')return ['review','receive','return','reject'];
+  if(x.approval_status==='receipt_received'||x.approval_status==='accounting_review')return ['review','return','reject'];
   if(x.approval_status==='approved')return ['pay'];
   if(x.approval_status==='paid'&&x.receipt_disputed_at&&!x.dispute_resolved_at)return ['resolve_dispute'];
   return [];
@@ -137,19 +136,23 @@ export default function Reembolsos(){
   <input className="field" type={type} maxLength={type==='text'?200:undefined} placeholder={placeholder}
    value={fields[key]||''} onChange={e=>setFields(previous=>({...previous,[key]:e.target.value}))}/></label>;
  const actionForm=(x:Expense,action:string)=>{
-  const needChecks=['receive','approve','pay'].includes(action);
+  const needChecks=['receive','review','approve','pay'].includes(action);
+  const needsReceipt=action==='receive'||action==='review'&&x.approval_status==='submitted';
+  const needsReview=action==='review'||action==='approve';
   return <div className="expense-action-form">
    <strong>{actions[action]}</strong>
-   {action==='receive'&&<>
+   {needsReceipt&&<>
+    <div className="expense-stage-label">Nota fiscal e arquivamento</div>
     {field('invoice_reference','Número ou referência da nota fiscal','Referência da nota')}
     {field('invoice_recipient_cnpj','CNPJ do sindicato destinatário (14 caracteres)','CNPJ impresso na nota')}
     {field('invoice_issuer_cnpj','CNPJ do fornecedor emissor (14 caracteres)','CNPJ do estabelecimento que emitiu a nota')}
     {field('invoice_access_key','Chave de acesso fiscal (se houver, 44 caracteres)','Quando constar na NF-e ou NFC-e')}
     {field('archive_reference','Local/protocolo da nota física','Ex.: Pasta RH novembro/2026, nº 25')}
    </>}
-   {action==='approve'&&<>
-    {field('accounting_contact','Responsável que conferiu na contabilidade','Nome do profissional ou escritório')}
-    {field('accounting_reference','Referência da aprovação contábil','Número do processo, e-mail ou protocolo')}
+   {needsReview&&<>
+    <div className="expense-stage-label">Conferência e aprovação · {fmt(x.amount)}</div>
+    {field('accounting_contact','Responsável pela conferência','Nome do responsável')}
+    {field('accounting_reference','Referência da conferência','Protocolo, lançamento ou documento')}
    </>}
    {action==='pay'&&<>
     {field('paid_amount','Valor efetivamente pago (R$)','', 'number')}
@@ -173,7 +176,7 @@ export default function Reembolsos(){
    </label>}
    {action==='resolve_dispute'&&field('resolution_reference','Referência da solução (comprovante ou protocolo)')}
    {needChecks&&<label className="expense-check"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>
-    <span>{action==='receive'?'Recebi a nota fiscal física, conferi emitente, destinatário, CNPJ sindical e valor correspondente à solicitação.':action==='approve'?'Recebi a conferência e aprovação da contabilidade, identificadas acima.':'Confirmo que o pagamento indicado já foi executado e possui comprovação externa.'}</span></label>}
+    <span>{action==='review'?(needsReceipt?'Recebi e conferi a nota original, emitente, CNPJ sindical e valor. Confirmo a conferência financeira/contábil e autorizo o reembolso.':'Confirmo a conferência financeira/contábil e autorizo o reembolso.'):action==='receive'?'Recebi a nota fiscal física, conferi emitente, destinatário, CNPJ sindical e valor correspondente à solicitação.':action==='approve'?'Recebi a conferência e aprovação da contabilidade, identificadas acima.':'Confirmo que o pagamento indicado já foi executado e possui comprovação externa.'}</span></label>}
    <div className="expense-form-actions">
     <button type="button" className="expense-secondary" disabled={busy} onClick={()=>setActive(null)}>Cancelar</button>
     <button type="button" className="expense-primary" disabled={busy||needChecks&&!checked} onClick={()=>void perform(x,action)}>
@@ -181,13 +184,13 @@ export default function Reembolsos(){
    </div>
   </div>;
  };
- return <Portal title={rh?'Central de reembolsos':agent?'Meus reembolsos':'Reembolsos e histórico'} subtitle={rh?'Conferência da nota fiscal, contabilidade e controle de pagamentos.':agent?'Solicite na rota e acompanhe cada etapa, até confirmar seu recebimento.':'Visão administrativa dos comprovantes, aprovações e pagamentos.'}>
-  <StudioPageBanner eyebrow="CONTROLE DE DESPESAS" title={rh?'Cada etapa, sob controle.':agent?'Suas despesas, sem complicação.':'Transparência em cada solicitação.'} description={rh?'Conferência, contabilidade e pagamentos em um só fluxo.':agent?'Solicite e acompanhe seus reembolsos pelo aplicativo.':'Consulte o andamento e o histórico de reembolsos.'} icon={Receipt}/>
-  <div className="expense-workspace">
+ return <Portal title={rh?'Central de reembolsos':agent?'Meus reembolsos':'Reembolsos e histórico'} subtitle={rh?'Confira a despesa, aprove e registre o pagamento.':agent?'Solicite na rota e acompanhe cada etapa, até confirmar seu recebimento.':'Visão administrativa dos comprovantes, aprovações e pagamentos.'}>
+  {!rh&&<StudioPageBanner eyebrow="CONTROLE DE DESPESAS" title={rh?'Cada etapa, sob controle.':agent?'Suas despesas, sem complicação.':'Transparência em cada solicitação.'} description={rh?'Conferência, contabilidade e pagamentos em um só fluxo.':agent?'Solicite e acompanhe seus reembolsos pelo aplicativo.':'Consulte o andamento e o histórico de reembolsos.'} icon={Receipt}/>}
+  <div className={'expense-workspace'+(rh?' expense-rh-workspace':'')}>
    <div className="expense-stats">
     <div><span><Receipt size={16}/> Solicitações</span><strong>{summary.total}</strong></div>
     <div><span><Clock3 size={16}/> Nota/ajuste pendente</span><strong>{summary.awaiting_paper}</strong></div>
-    <div><span><FileCheck2 size={16}/> Em conferência</span><strong>{summary.in_review}</strong></div>
+    <div><span><FileCheck2 size={16}/> {rh?'Prontos para pagar':'Em conferência'}</span><strong>{rh?summary.approved:summary.in_review}</strong></div>
     <div><span><Wallet size={16}/> Aguardando confirmação</span><strong>{summary.awaiting_ack}</strong></div>
    </div>
    {agent&&<section className="panel expense-panel">
@@ -210,14 +213,14 @@ export default function Reembolsos(){
     {!routes.length&&<p className="expense-hint">Nenhuma rota atribuída está disponível. Solicite a publicação de uma rota à administração.</p>}
    </section>}
    {rh&&summary.legacy_paid>0&&<p className="expense-warning" role="status"><AlertCircle size={18}/> Existem {summary.legacy_paid} pagamentos antigos sem referência bancária registrada. Devem ser conciliados com o RH e a contabilidade antes de qualquer confirmação de recebimento.</p>}
-   {rh&&<p className="expense-guidance"><FileCheck2 size={21}/><span>O RH registra o recebimento físico e documenta a conferência externa da contabilidade. <strong>Não marque como pago antes da transferência ocorrer.</strong> O colaborador ainda poderá confirmar ou contestar o recebimento.</span></p>}
+   {rh&&<p className="expense-guidance"><FileCheck2 size={21}/><span>Confira a nota e aprove no mesmo formulário. <strong>Registre o pagamento somente após efetuar a transferência.</strong> O agente confirma ou contesta o recebimento.</span></p>}
    {admin&&<p className="expense-guidance"><ShieldCheck size={20}/><span>Consulta administrativa: as mudanças de estado são exclusivas do RH e do titular da despesa. Aprovações contábeis e transferências são conferidas fora desta plataforma.</span></p>}
    {error&&<p className="error" role="alert">{error}</p>}
    {notice&&<p className="success" role="status">{notice}</p>}
    <section className="panel expense-panel">
     <div className="expense-heading"><div><small>ACOMPANHAMENTO</small><h2>{rh?'Fila de RH e pagamentos':agent?'Minhas solicitações':'Histórico de despesas'}</h2></div><History size={23}/></div>
-    <div className="expense-filters"><label>Situação<select className="field" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);setActive(null)}}>
-     <option value="">Todas</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+    <div className="expense-filters">{rh&&<div className="expense-quick-filters"><button type="button" aria-pressed={statusFilter==='actionable'} onClick={()=>{setStatusFilter('actionable');setPage(1);setActive(null)}}>Para resolver</button><button type="button" aria-pressed={statusFilter==='approved'} onClick={()=>{setStatusFilter('approved');setPage(1);setActive(null)}}>Para pagar · {summary.approved}</button><button type="button" aria-pressed={statusFilter===''} onClick={()=>{setStatusFilter('');setPage(1);setActive(null)}}>Todas</button></div>}<label>Situação<select className="field" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);setActive(null)}}>
+     <option value="">Todas</option>{rh&&<option value="actionable">Para resolver</option>}{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select></label></div>
     <div className="expense-list">{rows.map(x=><article className="expense-item" key={x.id}>
      <div className="expense-row-main"><span className="expense-category-icon"><Receipt size={22}/></span>
@@ -232,11 +235,11 @@ export default function Reembolsos(){
      {(x.receipt_received_at||x.accounting_reference||x.payment_reference)&&<details className="expense-record-details">
       <summary>Ver comprovantes e referências</summary>
       {x.receipt_received_at&&<p className="expense-inline-proof"><CheckCircle2 size={15}/> Nota recebida pelo RH: {date(x.receipt_received_at)} · Arquivo: {x.physical_archive_reference||'—'}</p>}
-      {x.accounting_reference&&<p className="expense-inline-proof">Conferência contábil: {x.accounting_contact} · {x.accounting_reference}</p>}
+      {x.accounting_reference&&<p className="expense-inline-proof">Conferência financeira/contábil: {x.accounting_contact} · {x.accounting_reference}</p>}
       {x.payment_reference&&<p className="expense-inline-proof"><Wallet size={15}/> {x.receipt_acknowledged_at?'Recebido pelo agente':'Pagamento informado'}: {fmt(x.paid_amount)} · {day(x.payment_date||'')} · Ref. {x.payment_reference}</p>}
      </details>}
      {rh&&x.approval_status==='paid'&&x.receipt_disputed_at&&!x.dispute_resolved_at&&<p className="expense-warning"><AlertCircle size={16}/> Agente contestou: {x.receipt_dispute_reason||'Verifique o histórico.'}</p>}
-     {canAct(x).length>0&&<div className="expense-available-actions">{canAct(x).map(action=><button type="button" key={action} disabled={busy} className="expense-secondary" onClick={()=>openAction(x,action)}>{actions[action]}</button>)}</div>}
+     {canAct(x).length>0&&<div className="expense-available-actions">{canAct(x).map(action=><button type="button" key={action} disabled={busy} className={rh&&['review','pay','resolve_dispute'].includes(action)?'expense-primary':'expense-secondary'} onClick={()=>openAction(x,action)}>{actions[action]}</button>)}</div>}
      {active?.id===x.id&&actionForm(x,active.action)}
      {historyId===x.id&&<div className="expense-timeline"><h3>Histórico auditável</h3>
       {historyLoading&&<p>Carregando histórico...</p>}

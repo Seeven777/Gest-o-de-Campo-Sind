@@ -23,7 +23,7 @@ export async function GET(req:Request){
  if(!(await isSchemaReady('rh')))return fail(schemaPendingMessage('rh'),503);
  const p=new URL(req.url).searchParams;
  const status=p.get('status')||'';
- if(status&&!statuses.has(status))return fail('Situação inválida.');
+ if(status&&!statuses.has(status)&&!(status==='actionable'&&user.role==='rh'))return fail('Situação inválida.');
  const pageValue=Number(p.get('page')||1),page=Number.isInteger(pageValue)?Math.max(1,Math.min(10000,pageValue)):1;
  const owner=user.role==='agent'?user.id:null;
  const [list,summary]=await Promise.all([
@@ -38,8 +38,8 @@ export async function GET(req:Request){
    from expenses x join app_profiles p on p.auth_user_id=x.agent_id
    left join campaigns c on c.id=x.campaign_id
    left join routes r on r.id=x.route_id
-   where ($1::text is null or x.agent_id=$1) and ($2='' or x.approval_status=$2)
-   order by x.created_at desc,x.id limit 41 offset $3`,[owner,status,(page-1)*40]),
+   where ($1::text is null or x.agent_id=$1) and ($2='' or x.approval_status=$2 or ($2='actionable' and (x.approval_status in ('submitted','receipt_received','accounting_review','approved') or (x.approval_status='paid' and x.receipt_disputed_at is not null and x.dispute_resolved_at is null))))
+   order by case when $4::boolean then case when x.approval_status='paid' and x.receipt_disputed_at is not null and x.dispute_resolved_at is null then 0 when x.approval_status='approved' then 1 when x.approval_status in ('submitted','receipt_received','accounting_review') then 2 else 3 end else 0 end,x.created_at desc,x.id limit 41 offset $3`,[owner,status,(page-1)*40,user.role==='rh']),
   db().query(`select count(*)::int total,
    count(*) filter(where approval_status in ('submitted','returned'))::int awaiting_paper,
    count(*) filter(where approval_status in ('receipt_received','accounting_review'))::int in_review,
@@ -104,7 +104,7 @@ export async function PATCH(req:Request){
  const d=await req.json().catch(()=>({})) as Record<string,unknown>;
  const id=textValue(d.id,45),action=textValue(d.action,40),note=textValue(d.note,500);
  if(!uuid.test(id))return fail('Solicitação inválida.');
- const [expense]=await db().query(`select id,agent_id,approval_status,amount,approved_amount,payment_reference,paid_at,receipt_disputed_at,dispute_resolved_at,receipt_acknowledged_at
+ const [expense]=await db().query(`select id,agent_id,approval_status,amount,approved_amount,payment_reference,paid_at,receipt_disputed_at,dispute_resolved_at,receipt_acknowledged_at,receipt_received_at,invoice_reference,physical_archive_reference
   from expenses where id=$1`,[id]);
  if(!expense)return fail('Despesa não encontrada.',404);
  const isAgent=user.role==='agent';
@@ -115,6 +115,7 @@ export async function PATCH(req:Request){
  let updates:Change[]=[],details:Record<string,unknown>={},guard='';
  const now=new Date();
  const checkNote=(minimum=8)=>note.length>=minimum&&note.length<=500;
+ const reviewValues=()=>{const reviewer=textValue(d.accounting_contact,150),reference=textValue(d.accounting_reference,200);return reviewer.length>=3&&reviewer.length<=150&&reference.length>=3&&reference.length<=200&&d.accounting_checked===true?{reviewer,reference}:null};
  if(isAgent){
   if(action==='resubmit'&&from==='returned'){
    const amount=amountValue(d.amount),desc=textValue(d.description,500),invoice=textValue(d.invoice_reference,100),recipient=normalCnpj(d.invoice_recipient_cnpj);
@@ -139,7 +140,7 @@ export async function PATCH(req:Request){
    details={reason:note};
   }else return fail('Esta operação não está disponível para o agente nesta etapa.',409);
  }else{
-  if(action==='receive'&&from==='submitted'){
+  if((action==='receive'||action==='review')&&from==='submitted'){
    const reference=textValue(d.invoice_reference,100),recipient=normalCnpj(d.invoice_recipient_cnpj);
    const issuer=normalCnpj(d.invoice_issuer_cnpj),accessKey=normalCnpj(d.invoice_access_key);
    const archive=textValue(d.archive_reference,200);
@@ -153,17 +154,23 @@ export async function PATCH(req:Request){
     ['invoice_issuer_cnpj',issuer],['invoice_access_key',accessKey||null],
     ['physical_archive_reference',archive],['receipt_received_at',now],['receipt_received_by',user.id],['last_review_note',null]];
    details={invoice_reference:reference,recipient_cnpj:recipient,issuer_cnpj:issuer,access_key:accessKey||null,archive_reference:archive,recipient_checked:true,automated_cnpj_match:expected.length===14};
+   if(action==='review'){
+    const review=reviewValues();if(!review)return fail('Informe o responsável e a referência da conferência financeira/contábil, e confirme a aprovação.');
+    next='approved';
+    updates.push(['accounting_contact',review.reviewer],['accounting_reference',review.reference],['accounting_reviewed_at',now],['accounting_recorded_by',user.id],['approved_amount',Number(expense.amount)]);
+    details={...details,accounting_contact:review.reviewer,accounting_reference:review.reference,financial_review_confirmed:true,combined_receipt_and_approval:true};
+   }
   }else if(action==='send_accounting'&&from==='receipt_received'){
    next='accounting_review';
    details={forwarded_by_rh:true};
-  }else if(action==='approve'&&from==='accounting_review'){
-   const reviewer=textValue(d.accounting_contact,150),reference=textValue(d.accounting_reference,200);
-   if(reviewer.length<3||reviewer.length>150||reference.length<3||reference.length>200||d.accounting_checked!==true)
-    return fail('Informe responsável contábil, referência da aprovação externa e confirme a conferência.');
+  }else if((action==='approve'&&from==='accounting_review')||(action==='review'&&['receipt_received','accounting_review'].includes(from))){
+   if(action==='review'&&(!expense.receipt_received_at||!expense.invoice_reference||!expense.physical_archive_reference))return fail('O recebimento da nota anterior está incompleto. Confira o histórico antes de aprovar.',409);
+   const review=reviewValues();if(!review)return fail('Informe responsável, referência da conferência financeira/contábil e confirme a aprovação.');
+   const {reviewer,reference}=review;
    next='approved';
    updates=[['accounting_contact',reviewer],['accounting_reference',reference],
     ['accounting_reviewed_at',now],['accounting_recorded_by',user.id],['approved_amount',Number(expense.amount)]];
-   details={accounting_contact:reviewer,accounting_reference:reference,external_approval_recorded:true};
+   details={accounting_contact:reviewer,accounting_reference:reference,...(action==='review'?{financial_review_confirmed:true}:{external_approval_recorded:true})};
   }else if(action==='pay'&&from==='approved'){
    const paymentReference=textValue(d.payment_reference,200),method=textValue(d.payment_method,30);
    const paymentDate=d.payment_date,paid=amountValue(d.paid_amount);
