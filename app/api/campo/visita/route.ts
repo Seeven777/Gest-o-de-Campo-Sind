@@ -1,4 +1,4 @@
-import {NextResponse} from 'next/server';import {currentIdentity} from '@/lib/access';import {db} from '@/lib/db';
+import {NextResponse} from 'next/server';import {currentIdentity} from '@/lib/access';import {db} from '@/lib/db';import {validWorkerCount} from '@/lib/field-discovery';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
@@ -64,15 +64,20 @@ export async function POST(req:Request){
  const petActivity=String(data.pet_activity_match||'');
  const notes=String(data.notes||'').trim();
  if(!['operating','closed','moved','not_found','unknown'].includes(operating)||!['yes','no','unknown'].includes(signage)||!['none_observed','attention','not_evaluated'].includes(regularity)||!['yes','no','unknown'].includes(addressMatch)||!['yes','no','unknown'].includes(petActivity)||notes.length>2000)return fail('Responda às cinco perguntas para enviar a visita.');
+ const workerCount=data.worker_count;
+ if(!validWorkerCount(workerCount))return fail('Informe uma quantidade inteira de trabalhadores ou marque não foi possível confirmar.');
  const [evidence]=await db().query('select id from visit_evidence where visit_id=$1 and deleted_at is null and expires_at>now() limit 1',[visit]);
  if(!evidence)return fail('Antes de finalizar, fotografe a fachada da empresa.',409);
  const result=operating==='operating'?'located':operating==='closed'?'closed':operating==='moved'?'moved':operating==='not_found'?'not_found':'not_completed';
  // A última visita encerra a rota considerando checkouts reais, inclusive se
  // versões antigas deixaram route_stops.status incorreto. A operação é atômica.
- const rows=await db().query(`with completed as (
+ const sql=db();
+ const [,rows]=await sql.transaction([
+  sql.query(`select r.id from routes r join route_stops s on s.route_id=r.id where s.id=$1 and r.agent_id=$2 for update of r`,[stop,u.id]),
+  sql.query(`with completed as (
    update visits set checkout_at=now(),result=$4,notes=$5,operating_status=$6,
     signage_status=$7,regularity_note=$8,address_match=$9,pet_activity_match=$10,
-    form_submitted_at=now(),review_status='pending',reviewed_at=null,reviewed_by=null,review_notes=null
+    worker_count=$11,form_submitted_at=now(),review_status='pending',reviewed_at=null,reviewed_by=null,review_notes=null
    where id=$1 and stop_id=$2 and agent_id=$3 and checkout_at is null and checkin_at is not null
    returning id,stop_id
   ), marked as (
@@ -103,7 +108,8 @@ export async function POST(req:Request){
   ) select completed.id,exists(select 1 from closed_route) as route_completed,
    exists(select 1 from stopped_presence) as tracking_stopped
     from completed join marked on marked.id=completed.stop_id join audited on true`,
-  [visit,stop,u.id,result,notes,operating,signage,regularity,addressMatch,petActivity]);
+  [visit,stop,u.id,result,notes,operating,signage,regularity,addressMatch,petActivity,workerCount])
+ ]);
  if(!rows.length)return fail('Visita já finalizada ou fora da sua rota.',409);
  return NextResponse.json({ok:true,id:visit,route_completed:rows[0].route_completed===true,tracking_stopped:rows[0].tracking_stopped===true},{headers:{'Cache-Control':'no-store'}});
 }

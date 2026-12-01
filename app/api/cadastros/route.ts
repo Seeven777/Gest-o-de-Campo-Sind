@@ -32,7 +32,7 @@ export async function GET(req:Request){
    from establishments e
    left join registration_records rr on rr.establishment_id=e.id
    left join app_profiles p on p.auth_user_id=rr.confirmed_by
-   where e.field_status='validated'
+   where e.field_status='validated' and e.cnpj is not null
      and ($1='confirmed' and rr.state='confirmed' and rr.confirmed_at is not null and rr.official_verified_at is not null
       or $1='pending' and (rr.official_verified_at is null))
      and ($2='' or upper(btrim(e.cnpj)) like '%'||$5||'%'
@@ -45,7 +45,7 @@ export async function GET(req:Request){
    count(*) filter (where rr.state='confirmed' and rr.confirmed_at is not null and rr.official_verified_at is not null)::int confirmed,
    count(*) filter (where rr.official_verified_at is null)::int pending
    from establishments e left join registration_records rr on rr.establishment_id=e.id
-   where e.field_status='validated'`)
+   where e.field_status='validated' and e.cnpj is not null`)
  ]);
  return NextResponse.json({items:rows.slice(0,limit),hasMore:rows.length>limit,page,totals:stats[0]},
   {headers:{'Cache-Control':'no-store'}});
@@ -68,7 +68,7 @@ export async function POST(req:Request){
  // A validação é reavaliada e bloqueada no banco no mesmo comando da confirmação.
  // Registros já confirmados não podem ser sobrescritos acidentalmente por outro operador.
  const rows=await db().query(`with eligible as (
-   select id from establishments where id=$1 and field_status='validated' for update
+   select id from establishments where id=$1 and field_status='validated' and cnpj is not null for update
   ), confirmed as (
    insert into registration_records(establishment_id,state,reference,confirmed_by,confirmed_at,official_verified_at,updated_at)
    select id,'confirmed',$2,$3,now(),now(),now() from eligible

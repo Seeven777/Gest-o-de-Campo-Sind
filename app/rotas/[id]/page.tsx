@@ -8,7 +8,7 @@ import {MapPinned,Route as RouteIcon,RefreshCw,Navigation,Edit3,LockKeyhole} fro
 import {RouteCompanyEditor} from '@/components/route-company-editor';
 import '../rotas.css';
 
-type Stop={id:string;establishment_id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;district:string|null;city:string|null;state:string|null;postal_code:string|null;cnpj:string};
+type Stop={id:string;establishment_id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;district:string|null;city:string|null;state:string|null;postal_code:string|null;cnpj:string|null};
 type RouteMeta={id:string;route_date:string;status:string;stored_status:string;campaign_name:string;can_edit:boolean;edit_token:string};
 type Point={id:string;lat:number;lon:number};
 type Missing={id:string;name:string;address:string};
@@ -134,7 +134,7 @@ export default function DetalheRota(){
  {data&&<p className="muted" style={{marginTop:14}}>Tempo e distância são estimativas de deslocamento, sem duração das visitas, paradas ou trânsito ao vivo. Confira a localização dos estabelecimentos antes de sair.</p>}
  </section>
  <section className="panel"><div className="panel-title"><div><small>ETAPAS DO DIA</small><h2>{sorted.length} empresas na rota</h2></div><Link href="/visitas" className="button secondary"><Navigation size={16}/> Registrar visita</Link></div>
- <div className="roadmap-list">{sorted.map((s,i)=><div key={s.id}><span>{String(i+1).padStart(2,'0')}</span><p><strong>{s.trade_name||s.legal_name}</strong><br/><small>{[s.street,s.street_number,s.city,s.state].filter(Boolean).join(', ')} · CNPJ {s.cnpj}</small></p></div>)}</div>
+ <div className="roadmap-list">{sorted.map((s,i)=><div key={s.id}><span>{String(i+1).padStart(2,'0')}</span><p><strong>{s.trade_name||s.legal_name}</strong><br/><small>{[s.street,s.street_number,s.city,s.state].filter(Boolean).join(', ')} · CNPJ {s.cnpj||'pendente'}</small></p></div>)}</div>
  {!stops.length&&!loading&&!error&&<div className="empty">Não existem paradas nesta rota.</div>}
  </section>
  </Portal>;

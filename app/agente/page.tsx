@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {authClient} from '@/lib/auth/client';
 import Link from 'next/link';
-import {ArrowRight,CalendarDays,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,X} from 'lucide-react';
+import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X} from 'lucide-react';
 import {Portal} from '@/components/portal';
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
 import '../campo/equipe.css';
@@ -107,6 +107,7 @@ export default function Agent(){
     {!next&&!loading&&<button type="button" className="crew-extra-link" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>
       <RefreshCw size={16}/> Atualizar rotas
      </button>}
+    <nav className="crew-home-quick-nav" aria-label="Outras funções do agente"><Link href="/visitas"><Camera size={18}/> Minhas visitas</Link><Link href="/reembolsos"><Wallet size={18}/> Minhas despesas</Link></nav>
    </footer>
    {showRoutes&&<div className="crew-dialog-backdrop crew-animated-backdrop">
     <section className="crew-dialog" role="dialog" aria-modal="true" aria-labelledby="crew-routes-title">

@@ -5,7 +5,7 @@ import {db} from '@/lib/db';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const fail=(message:string,status=400)=>NextResponse.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
-type Point={id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;city:string|null;state:string|null;postal_code:string|null;cnpj:string;lat:number|null;lon:number|null};
+type Point={id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;city:string|null;state:string|null;postal_code:string|null;cnpj:string|null;lat:number|null;lon:number|null};
 type Coordinates=[number,number];
 
 async function ors(url:string,init:RequestInit,token:string,accept:'application/json'|'application/geo+json'='application/json'){

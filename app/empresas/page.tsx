@@ -5,11 +5,12 @@ import {Building2,ChevronDown,ChevronLeft,ChevronRight,FileUp,Search,ShieldCheck
 import {Portal} from '@/components/portal';
 import {StudioPageBanner} from '@/components/studio-page-banner';
 
-type Company={id:string;cnpj:string;legal_name:string;trade_name:string|null;city:string|null;state:string|null;field_status:string;registration_state:string};
-const pretty=(s:string)=>s?.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+type Company={id:string;cnpj:string|null;legal_name:string;trade_name:string|null;city:string|null;state:string|null;field_status:string;registration_state:string};
+const pretty=(s:string|null)=>s?.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5')||'CNPJ pendente';
 const statusNames:Record<string,string>={pending:'A visitar',validated:'Validada',review:'Em análise',invalid:'Inconsistente'};
 
 export default function Empresas(){
+ const [identity,setIdentity]=useState<{id:string;name:string}|null>(null),[identityCnpj,setIdentityCnpj]=useState(''),[identityBusy,setIdentityBusy]=useState(false),[identityError,setIdentityError]=useState('');
  const [items,setItems]=useState<Company[]>([]),[city,setCity]=useState(''),[cnae,setCnae]=useState(''),[status,setStatus]=useState('');
  const [filters,setFilters]=useState({city:'',cnae:'',status:''}),[term,setTerm]=useState(''),[q,setQ]=useState('');
  const [advanced,setAdvanced]=useState(false),[page,setPage]=useState(1),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[canImport,setCanImport]=useState(false);
@@ -23,11 +24,13 @@ export default function Empresas(){
   return()=>{active=false};
  },[q,page,filters]);
  useEffect(()=>{let alive=true;fetch('/api/me',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(alive)setCanImport(['admin','supervisor'].includes(d?.user?.role))}).catch(()=>{if(alive)setCanImport(false)});return()=>{alive=false}},[]);
+ async function confirmIdentity(e:FormEvent){e.preventDefault();if(!identity||identityBusy)return;setIdentityBusy(true);setIdentityError('');try{const r=await fetch('/api/companies/identity',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:identity.id,cnpj:identityCnpj})});const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao confirmar CNPJ.');setItems(old=>old.map(x=>x.id===identity.id?{...x,cnpj:d.cnpj}:x));setIdentity(null);setIdentityCnpj('');}catch(e){setIdentityError(e instanceof Error?e.message:'Falha na confirmação.')}finally{setIdentityBusy(false)}}
  const apply=(e:FormEvent)=>{e.preventDefault();setPage(1);setQ(term);setFilters({city,cnae,status})};
  const hasFilters=Boolean(filters.city||filters.cnae||filters.status);
  const clear=()=>{setCity('');setCnae('');setStatus('');setTerm('');setPage(1);setQ('');setFilters({city:'',cnae:'',status:''})};
  return <Portal title="Empresas" subtitle="Empresas da base operacional, da visita até a confirmação sindical." action={canImport?<Link href="/importacoes" className="button"><FileUp size={16}/> Importar</Link>:undefined}>
   <StudioPageBanner eyebrow="BASE OPERACIONAL" title="Encontre. Avalie. Acompanhe." description="Uma busca direta para localizar empresas e consultar a situação em campo." icon={Building2}/>
+  {identity&&<section className="panel" aria-labelledby="identity-title" style={{marginBottom:16}}><div className="panel-title"><h2 id="identity-title">Identificar {identity.name}</h2><button type="button" className="icon-btn" aria-label="Cancelar" disabled={identityBusy} onClick={()=>setIdentity(null)}><X size={20}/></button></div><p className="muted">Confirme o CNPJ na fonte oficial antes de gravar. Se ele já existir na base, a operação será bloqueada para evitar duplicidades.</p><form className="toolbar" onSubmit={confirmIdentity}><input className="field" aria-label="CNPJ confirmado" required inputMode="numeric" maxLength={18} value={identityCnpj} onChange={e=>setIdentityCnpj(e.target.value)}/><button className="button" disabled={identityBusy}>Confirmar CNPJ</button></form>{identityError&&<p role="alert" className="error">{identityError}</p>}</section>}
   <section className="panel">
    <div className="panel-title"><div><small>BASE OPERACIONAL</small><h2>Encontre uma empresa</h2></div><Building2 size={22} color="#e36e29"/></div>
    <form className="toolbar ops-companies-search" onSubmit={apply}>
@@ -53,7 +56,7 @@ export default function Empresas(){
    {error&&<p className="error" role="alert">{error}</p>}
    <div className="tablewrap ops-company-table"><table><thead><tr><th>Empresa</th><th className="ops-detail-cell">CNPJ</th><th>Município</th><th>Campo</th><th className="ops-detail-cell">Cadastro sindical</th></tr></thead>
     <tbody>{items.map(e=><tr key={e.id}>
-     <td><strong>{e.trade_name||e.legal_name}</strong>{e.trade_name&&<small style={{display:'block'}}>{e.legal_name}</small>}<details className="ops-mobile-details"><summary>Ver CNPJ e cadastro</summary><p>CNPJ: {pretty(e.cnpj)}</p><p>Cadastro: {e.registration_state==='confirmed'?'Confirmado':e.registration_state==='unavailable'?'Conferência indisponível':'Não confirmado'}</p></details></td>
+     <td><strong>{e.trade_name||e.legal_name}</strong>{e.trade_name&&<small style={{display:'block'}}>{e.legal_name}</small>}{!e.cnpj&&canImport&&<button type="button" className="button secondary" style={{marginTop:7}} onClick={()=>{setIdentity({id:e.id,name:e.trade_name||e.legal_name});setIdentityCnpj('');setIdentityError('')}}>Identificar CNPJ</button>}<details className="ops-mobile-details"><summary>Ver CNPJ e cadastro</summary><p>CNPJ: {pretty(e.cnpj)}</p><p>Cadastro: {e.registration_state==='confirmed'?'Confirmado':e.registration_state==='unavailable'?'Conferência indisponível':'Não confirmado'}</p></details></td>
      <td className="ops-detail-cell">{pretty(e.cnpj)}</td><td>{e.city||'Não informado'}{e.state?' / '+e.state:''}</td>
      <td><span className={'pill'+(e.field_status==='validated'?'':' warn')}>{statusNames[e.field_status]||e.field_status}</span></td>
      <td className="ops-detail-cell">{e.registration_state==='confirmed'?<span className="pill"><ShieldCheck size={14}/> Confirmado</span>:e.registration_state==='unavailable'?<span className="muted">Conferência pendente de configuração</span>:<span className="muted">Não confirmado</span>}</td>
