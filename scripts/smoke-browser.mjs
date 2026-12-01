@@ -43,10 +43,28 @@ try{
  for(const size of sizes){
   for(const [role,url] of cases){
    const context=await browser.newContext({viewport:{width:size.width,height:size.height},locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
+   // Expense transitions below are simulated in this browser context only.
+   const financeCase=role==='rh'&&url==='/reembolsos';
+   let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
+   const financeActions=[];
    await context.route('**/*',async route=>{
     const request=route.request(),u=new URL(request.url());
     if(u.origin!==origin){await route.abort();return;}
     if(!u.pathname.startsWith('/api/')){await route.continue();return;}
+    if(financeCase&&u.pathname==='/api/despesas'&&request.method()==='PATCH'){
+     const d=request.postDataJSON();
+     const review=d.action==='review'&&expense.approval_status==='submitted'&&d.recipient_checked===true&&d.accounting_checked===true&&d.invoice_issuer_cnpj?.length===14&&d.archive_reference&&d.accounting_reference;
+     const pay=d.action==='pay'&&expense.approval_status==='approved'&&d.payment_executed===true&&d.paid_amount===29&&d.payment_reference;
+     if(!review&&!pay){await route.fulfill({status:400,json:{error:'Transição sintética inválida'}});return;}
+     financeActions.push(d.action);
+     expense={...expense,...(review?{approval_status:'approved',approved_amount:29,receipt_received_at:'2026-12-01T12:00:00Z',physical_archive_reference:d.archive_reference,accounting_reference:d.accounting_reference,accounting_contact:d.accounting_contact}:{approval_status:'paid',paid_amount:29,paid_at:'2026-12-01T12:00:00Z',payment_reference:d.payment_reference,payment_date:d.payment_date})};
+     await route.fulfill({json:{ok:true,status:expense.approval_status}});return;
+    }
+    if(financeCase&&u.pathname==='/api/despesas'&&request.method()==='GET'){
+     const status=u.searchParams.get('status')||'',state=expense.approval_status;
+     const visible=!status||status===state||status==='actionable'&&state!=='paid';
+     await route.fulfill({json:{items:visible?[expense]:[],hasMore:false,summary:{total:1,awaiting_paper:state==='submitted'?1:0,in_review:0,approved:state==='approved'?1:0,awaiting_ack:state==='paid'?1:0,legacy_paid:0,disputed:0,acknowledged:0}}});return;
+    }
     if(request.method()!=='GET'){await route.fulfill({status:403,json:{error:'Mutação bloqueada no teste sintético'}});return;}
     const user={id:'00000000-0000-4000-8000-000000000010',name:'Usuário QA',email:'qa@example.invalid',role};
     if(u.pathname==='/api/me'){await route.fulfill(role==='public'?{status:401,json:{error:'Sem sessão'}}:{json:{user}});return;}
@@ -70,6 +88,25 @@ try{
      await page.getByText('Rascunho salvo nesta aba',{exact:true}).waitFor({state:'visible',timeout:10000});
      assert.equal(await page.locator('#crew-workers').inputValue(),'7');
      assert.equal(await page.locator('#crew-notes').inputValue(),'Rascunho sintético');
+    }
+    if(financeCase){
+     await page.getByRole('button',{name:'Conferir e aprovar',exact:true}).click();
+     const form=page.locator('.expense-action-form');
+     await form.getByLabel('CNPJ do fornecedor emissor (14 caracteres)',{exact:true}).fill('12345678000199');
+     await form.getByLabel('Local/protocolo da nota física',{exact:true}).fill('Arquivo de teste');
+     await form.getByLabel('Referência da conferência',{exact:true}).fill('Protocolo QA');
+     assert.equal(await form.getByRole('button',{name:'Conferir e aprovar',exact:true}).isDisabled(),true);
+     await form.getByRole('checkbox').check();
+     await form.getByRole('button',{name:'Conferir e aprovar',exact:true}).click();
+     await page.getByRole('button',{name:'Registrar pagamento efetuado',exact:true}).click();
+     await form.getByLabel('Identificador do pagamento realizado',{exact:true}).fill('PIX-SINTETICO');
+     assert.equal(await form.getByRole('button',{name:'Registrar pagamento efetuado',exact:true}).isDisabled(),true);
+     await form.getByRole('checkbox').check();
+     await form.getByRole('button',{name:'Registrar pagamento efetuado',exact:true}).click();
+     await page.getByText('Registrar pagamento efetuado — registro salvo com histórico.',{exact:true}).waitFor({state:'visible',timeout:10000});
+     await page.getByRole('button',{name:'Todas',exact:true}).click();
+     await page.getByText('Pagamento informado pelo RH',{exact:true}).waitFor({state:'visible',timeout:10000});
+     assert.deepEqual(financeActions,['review','pay']);
     }
     const title=await page.locator('body').innerText();
     assert.ok(title.trim().length>25,'Tela sem conteúdo');

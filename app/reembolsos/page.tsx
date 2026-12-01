@@ -29,6 +29,7 @@ const today=()=>new Date().toLocaleDateString('sv-SE');
 export default function Reembolsos(){
  const [role,setRole]=useState<Role|null>(null),[currentUserId,setCurrentUserId]=useState(''),[currentUserName,setCurrentUserName]=useState(''),[routes,setRoutes]=useState<RouteOption[]>([]);
  const requestKey=useRef<string|null>(null),actionFlight=useRef(false);
+ const listEpoch=useRef(0),historyEpoch=useRef(0);
  const [rows,setRows]=useState<Expense[]>([]),[summary,setSummary]=useState<Summary>({total:0,awaiting_paper:0,in_review:0,approved:0,awaiting_ack:0,legacy_paid:0,disputed:0,acknowledged:0});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [page,setPage]=useState(1),[hasMore,setHasMore]=useState(false),[statusFilter,setStatusFilter]=useState('');
@@ -38,16 +39,20 @@ export default function Reembolsos(){
  const [historyId,setHistoryId]=useState<string|null>(null),[history,setHistory]=useState<Event[]>([]),[historyLoading,setHistoryLoading]=useState(false);
  const agent=role==='agent',rh=role==='rh',admin=role==='admin';
  async function load(nextPage=page,nextStatus=statusFilter){
-  const res=await fetch('/api/despesas?'+new URLSearchParams({page:String(nextPage),status:nextStatus}),{cache:'no-store'});
-  const data=await res.json();if(!res.ok)throw Error(data.error||'Não foi possível consultar reembolsos.');
-  setRows(data.items||[]);setSummary(data.summary||{});setHasMore(Boolean(data.hasMore));
+  const epoch=++listEpoch.current;
+  setLoading(true);
+  try{
+   const res=await fetch('/api/despesas?'+new URLSearchParams({page:String(nextPage),status:nextStatus}),{cache:'no-store'});
+   const data=await res.json();if(!res.ok)throw Error(data.error||'Não foi possível consultar reembolsos.');
+   if(epoch===listEpoch.current){setRows(data.items||[]);setSummary(data.summary||{});setHasMore(Boolean(data.hasMore));}
+  }finally{if(epoch===listEpoch.current)setLoading(false)}
  }
  useEffect(()=>{
   let live=true;
   (async()=>{try{
    const me=await fetch('/api/me',{cache:'no-store'});const data=await me.json();
    if(!me.ok)throw Error(data.error||'Faça login novamente.');
-   if(live){setRole(data.user.role);setCurrentUserId(String(data.user.id||''));setCurrentUserName(String(data.user.name||data.user.full_name||''))}
+   if(live){if(data.user.role==='rh')setStatusFilter('actionable');setRole(data.user.role);setCurrentUserId(String(data.user.id||''));setCurrentUserName(String(data.user.name||data.user.full_name||''))}
    if(data.user.role==='agent'){
     const resp=await fetch('/api/rotas',{cache:'no-store'});const d=await resp.json();
     if(!resp.ok)throw Error(d.error||'Não foi possível consultar suas rotas.');
@@ -65,17 +70,18 @@ export default function Reembolsos(){
   return()=>{live=false};
  },[]);
  useEffect(()=>{
-  let live=true;
-  setLoading(true);
-  fetch('/api/despesas?'+new URLSearchParams({page:String(page),status:statusFilter}),{cache:'no-store'})
+  if(!role)return;
+  const ctrl=new AbortController(),epoch=++listEpoch.current;
+  setLoading(true);setRows([]);setHistoryId(null);historyEpoch.current++;
+  fetch('/api/despesas?'+new URLSearchParams({page:String(page),status:statusFilter}),{cache:'no-store',signal:ctrl.signal})
    .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao consultar despesas.');return d})
-   .then(d=>{if(live){setRows(d.items||[]);setSummary(d.summary||{});setHasMore(Boolean(d.hasMore));setError('')}})
-   .catch(e=>{if(live){setRows([]);setError(e instanceof Error?e.message:'Falha ao carregar despesas.')}})
-   .finally(()=>{if(live)setLoading(false)});
-  return()=>{live=false};
- },[page,statusFilter]);
+   .then(d=>{if(!ctrl.signal.aborted&&epoch===listEpoch.current){setRows(d.items||[]);setSummary(d.summary||{});setHasMore(Boolean(d.hasMore));setError('')}})
+   .catch(e=>{if(!ctrl.signal.aborted&&epoch===listEpoch.current){setRows([]);setError(e instanceof Error?e.message:'Falha ao carregar despesas.')}})
+   .finally(()=>{if(!ctrl.signal.aborted&&epoch===listEpoch.current)setLoading(false)});
+  return()=>ctrl.abort();
+ },[page,statusFilter,role]);
  async function submit(e:FormEvent){
-  e.preventDefault();setBusy(true);setError('');setNotice('');
+  e.preventDefault();if(actionFlight.current)return;actionFlight.current=true;setBusy(true);setError('');setNotice('');
   try{
    if(!requestKey.current)requestKey.current=crypto.randomUUID();
    const r=await fetch('/api/despesas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
@@ -84,9 +90,9 @@ export default function Reembolsos(){
    const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível registrar.');
    setNotice(d.already_registered?'Esta solicitação já estava registrada. Nenhuma despesa duplicada foi criada.':'Solicitação registrada. Guarde a nota fiscal original e entregue-a ao RH quando retornar.');
    requestKey.current=null;
-   setDescription('');setInvoice('');setRecipient('');setAmount('');setPage(1);setStatusFilter('');await load(1,'');
+   setDescription('');setInvoice('');setRecipient('');setAmount('');setPage(1);setStatusFilter('');await load(1,'').catch(()=>setError('Solicitação registrada. Não foi possível atualizar a lista; consulte novamente.'));
   }catch(e){setError(e instanceof Error?e.message:'Falha no registro.')}
-  finally{setBusy(false)}
+  finally{actionFlight.current=false;setBusy(false)}
  }
  function openAction(x:Expense,action:string){
   setActive({id:x.id,action});setChecked(false);setError('');setNotice('');
@@ -107,17 +113,21 @@ export default function Reembolsos(){
    const r=await fetch('/api/despesas',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
    const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível registrar a etapa.');
    setNotice((actions[action]||'Movimentação')+' — registro salvo com histórico.');
-   setActive(null);setChecked(false);setHistoryId(null);await load();
+   setActive(null);setChecked(false);setHistoryId(null);historyEpoch.current++;
+   // Remove a ação anterior antes de consultar a fila, inclusive se a rede falhar.
+   setRows(previous=>previous.filter(item=>item.id!==x.id));
+   await load().catch(()=>setError('Etapa registrada com sucesso. A atualização da fila falhou; recarregue a lista.'));
   }catch(e){setError(e instanceof Error?e.message:'Falha na operação.')}
   finally{actionFlight.current=false;setBusy(false)}
  }
  async function showHistory(id:string){
-  if(historyId===id){setHistoryId(null);return}
+  const epoch=++historyEpoch.current;
+  if(historyId===id){setHistoryId(null);setHistoryLoading(false);return}
   setHistoryId(id);setHistory([]);setHistoryLoading(true);setError('');
   try{const r=await fetch('/api/despesas/'+id+'/historico',{cache:'no-store'});const d=await r.json();
-   if(!r.ok)throw Error(d.error||'Não foi possível consultar o histórico.');setHistory(d.items||[]);
-  }catch(e){setError(e instanceof Error?e.message:'Histórico indisponível.')}
-  finally{setHistoryLoading(false)}
+   if(!r.ok)throw Error(d.error||'Não foi possível consultar o histórico.');if(epoch===historyEpoch.current)setHistory(d.items||[]);
+  }catch(e){if(epoch===historyEpoch.current)setError(e instanceof Error?e.message:'Histórico indisponível.')}
+  finally{if(epoch===historyEpoch.current)setHistoryLoading(false)}
  }
  const canAct=(x:Expense):string[]=>{
   if(agent){
@@ -219,7 +229,7 @@ export default function Reembolsos(){
    {notice&&<p className="success" role="status">{notice}</p>}
    <section className="panel expense-panel">
     <div className="expense-heading"><div><small>ACOMPANHAMENTO</small><h2>{rh?'Fila de RH e pagamentos':agent?'Minhas solicitações':'Histórico de despesas'}</h2></div><History size={23}/></div>
-    <div className="expense-filters">{rh&&<div className="expense-quick-filters"><button type="button" aria-pressed={statusFilter==='actionable'} onClick={()=>{setStatusFilter('actionable');setPage(1);setActive(null)}}>Para resolver</button><button type="button" aria-pressed={statusFilter==='approved'} onClick={()=>{setStatusFilter('approved');setPage(1);setActive(null)}}>Para pagar · {summary.approved}</button><button type="button" aria-pressed={statusFilter===''} onClick={()=>{setStatusFilter('');setPage(1);setActive(null)}}>Todas</button></div>}<label>Situação<select className="field" value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);setActive(null)}}>
+    <div className="expense-filters">{rh&&<div className="expense-quick-filters"><button type="button" disabled={busy} aria-pressed={statusFilter==='actionable'} onClick={()=>{setStatusFilter('actionable');setPage(1);setActive(null)}}>Para resolver</button><button type="button" disabled={busy} aria-pressed={statusFilter==='approved'} onClick={()=>{setStatusFilter('approved');setPage(1);setActive(null)}}>Para pagar · {summary.approved}</button><button type="button" disabled={busy} aria-pressed={statusFilter===''} onClick={()=>{setStatusFilter('');setPage(1);setActive(null)}}>Todas</button></div>}<label>Situação<select className="field" disabled={busy} value={statusFilter} onChange={e=>{setStatusFilter(e.target.value);setPage(1);setActive(null)}}>
      <option value="">Todas</option>{rh&&<option value="actionable">Para resolver</option>}{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select></label></div>
     <div className="expense-list">{rows.map(x=><article className="expense-item" key={x.id}>
@@ -239,7 +249,7 @@ export default function Reembolsos(){
       {x.payment_reference&&<p className="expense-inline-proof"><Wallet size={15}/> {x.receipt_acknowledged_at?'Recebido pelo agente':'Pagamento informado'}: {fmt(x.paid_amount)} · {day(x.payment_date||'')} · Ref. {x.payment_reference}</p>}
      </details>}
      {rh&&x.approval_status==='paid'&&x.receipt_disputed_at&&!x.dispute_resolved_at&&<p className="expense-warning"><AlertCircle size={16}/> Agente contestou: {x.receipt_dispute_reason||'Verifique o histórico.'}</p>}
-     {canAct(x).length>0&&<div className="expense-available-actions">{canAct(x).map(action=><button type="button" key={action} disabled={busy} className={rh&&['review','pay','resolve_dispute'].includes(action)?'expense-primary':'expense-secondary'} onClick={()=>openAction(x,action)}>{actions[action]}</button>)}</div>}
+     {canAct(x).length>0&&<div className="expense-available-actions">{canAct(x).map(action=><button type="button" key={action} disabled={busy||loading} className={rh&&['review','pay','resolve_dispute'].includes(action)?'expense-primary':'expense-secondary'} onClick={()=>openAction(x,action)}>{actions[action]}</button>)}</div>}
      {active?.id===x.id&&actionForm(x,active.action)}
      {historyId===x.id&&<div className="expense-timeline"><h3>Histórico auditável</h3>
       {historyLoading&&<p>Carregando histórico...</p>}
@@ -252,7 +262,7 @@ export default function Reembolsos(){
     {!rows.length&&<div className="expense-empty"><Receipt size={30}/><strong>{loading?'Carregando...':'Nenhuma solicitação neste filtro'}</strong>
      <p>{agent?'Suas despesas registradas aparecerão aqui.':'Assim que os agentes registrarem despesas, a fila aparecerá aqui.'}</p></div>}
     </div>
-    <div className="expense-pages"><button type="button" disabled={page===1||loading} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={18}/> Anterior</button><span>Página {page}</span><button type="button" disabled={!hasMore||loading} onClick={()=>setPage(p=>p+1)}>Próxima <ChevronRight size={18}/></button></div>
+    <div className="expense-pages"><button type="button" disabled={page===1||loading||busy} onClick={()=>setPage(p=>p-1)}><ChevronLeft size={18}/> Anterior</button><span>Página {page}</span><button type="button" disabled={!hasMore||loading||busy} onClick={()=>setPage(p=>p+1)}>Próxima <ChevronRight size={18}/></button></div>
    </section>
   </div>
  </Portal>;

@@ -261,7 +261,7 @@ function CampoGuiadoSession({id}:{id:string}){
   setHydratedDraft(null);setDraftStatus('idle');setAnswers(blankAnswers());setNotes('');setWorkers('');
   if(!draftKey)return;
   try{
-   const raw=sessionStorage.getItem(draftKey),saved=decodeVisitDraft(raw,Date.now());
+   const raw=sessionStorage.getItem(draftKey),saved=decodeVisitDraft(raw,wallTime());
    if(saved){setAnswers(saved.answers);setNotes(saved.notes);setWorkers(saved.workers);setDraftStatus('saved');}
    else if(raw)sessionStorage.removeItem(draftKey);
   }catch{setDraftStatus('unavailable')}
@@ -271,7 +271,7 @@ function CampoGuiadoSession({id}:{id:string}){
   if(!draftKey||hydratedDraft!==draftKey)return;
   try{
    if(!Object.values(answers).some(Boolean)&&!notes&&!workers){sessionStorage.removeItem(draftKey);setDraftStatus('idle');return;}
-   sessionStorage.setItem(draftKey,JSON.stringify({savedAt:Date.now(),answers,notes,workers}));
+   sessionStorage.setItem(draftKey,JSON.stringify({savedAt:wallTime(),answers,notes,workers}));
    setDraftStatus('saved');
   }catch{setDraftStatus('unavailable')}
  },[draftKey,hydratedDraft,answers,notes,workers]);

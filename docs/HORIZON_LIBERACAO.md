@@ -4,3 +4,11 @@
 2. Configurar Blob privado exclusivo do QA e chave ORS autorizada (sem copiar segredos de produção); autorizar apenas domínio QA. Verificar quotas e cron de limpeza; testar imagem real não sensível, leitura autorizada e exclusão. Diagnóstico de configuração não comprova conectividade.
 3. Antes de promover: conferir o commit e branch de produção, criar backup Neon, validar migrações 008/009/010, aplicar 010 com autorização de produção, verificar contagens, restrições e índices. Revisar as rotas sem coordenadas, sem inventar posições. Preparar deployment de produção com versão testada e plano de retorno; nunca promover preview sintético.
 4. Piloto com equipe pequena, supervisão de erros e despesas. Somente após aceite, distribuir domínio oficial à equipe. Não usar QA para registros oficiais.
+
+
+## Política de economia de deployments
+- Agrupar correções por ciclo de homologação em um único commit revisado no QA. Não solicitar redeploy manual se o push já gerar build; só repetir quando houver mudança de variáveis ou falha verificável.
+- Conferir CI e commit ativo na Vercel. Build READY não substitui teste de negócio; se a CI falhar, não promover.
+- Testes Chromium incluem recuperação de rascunho após refresh e transições sintéticas de RH (conferir/aprovar, registrar pagamento, mostrar histórico). Eles interceptam a API e não executam pagamento, não alteram dados reais e não substituem a confirmação em QA autenticado.
+- Rascunho: somente sessionStorage por agente/rota/visita, validade de 8 h, limpa no envio/logout; não é funcionamento offline integral.
+- Produção: verificar backup recuperável e autorização específica antes da migração 010; preparar build com variáveis de produção, sem atribuir domínio; homologar o candidato e promover sem reconstrução apenas após aceite. Registrar deployment anterior para rollback. Não importar registros do QA para produção.
