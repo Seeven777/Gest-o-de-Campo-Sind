@@ -5,5 +5,6 @@ import './dock.css';
 import './operations-simplified.css';
 import './studio-unified.css';
 import './workspace-v2.css';
+import './mobility-v3.css';
 export const metadata:Metadata={title:'SindPetshop-SP | Campo & Território',description:'Inteligência territorial e operação de campo do SindPetshop-SP'};
 export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="pt-BR"><body>{children}</body></html>}

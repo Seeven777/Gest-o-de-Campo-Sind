@@ -72,7 +72,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
     markers.current.set(p.id,L.marker([p.lat,p.lon],{icon:markerIcon(L,String(i+1),kind==='agent'?'agent':'next')}).addTo(instance).bindTooltip((kind==='agent'?'Agente ':'Parada ')+(i+1)));
    }
    const route=validPoints(plan.geometry?.coordinates);
-   if(route.length>=2)L.polyline(route,{color:'#385d4e',weight:5,opacity:.37,dashArray:'9 12'}).addTo(instance);
+   if(route.length>=2)L.polyline(route,{color:immersive?'#ff9a4d':'#385d4e',weight:5,opacity:immersive?.7:.37,dashArray:'9 12'}).addTo(instance);
    const panListener=()=>callback.current?.();
    instance.on('dragstart',panListener);
    let observer:ResizeObserver|undefined;
@@ -105,10 +105,10 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   const pts=validPoints(activeLeg?.geometry?.coordinates);
   if(pts.length>=2){
    const L=leafletApi.current,instance=map.current;
-   legOutline.current=L.polyline(pts,{color:'#fff',weight:11,opacity:.98}).addTo(instance);
-   legLayer.current=L.polyline(pts,{color:'#f26a21',weight:7,opacity:1}).addTo(instance);
+   legOutline.current=L.polyline(pts,{color:immersive?'#202020':'#fff',weight:11,opacity:.98}).addTo(instance);
+   legLayer.current=L.polyline(pts,{color:'#ff7600',weight:7,opacity:1}).addTo(instance);
   }
- },[ready,activeLeg]);
+ },[ready,activeLeg,immersive]);
  useEffect(()=>{
   if(!ready||!map.current||!leafletApi.current||!current)return;
   const L=leafletApi.current,instance=map.current,latlng=[current.lat,current.lon];

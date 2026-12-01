@@ -3,15 +3,15 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {authClient} from '@/lib/auth/client';
 import Link from 'next/link';
-import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X} from 'lucide-react';
+import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X,House,Settings,Navigation,Building2} from 'lucide-react';
 import {Portal} from '@/components/portal';
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
 import '../campo/equipe.css';
 import '../campo/equipe-motion.css';
 import '../campo/equipe-finish.css';
 
-type AssignedRoute={id:string;route_date:string;status:string;campaign_name:string;stops:number};
-const ambientPlan:FieldPlan={order:[],points:[{id:'sao-paulo',lat:-23.5505,lon:-46.6333}],geometry:{type:'LineString',coordinates:[]}};
+type AssignedRoute={id:string;route_date:string;status:string;campaign_name:string;stops:number;completed_stops:number;neighborhood_label?:string};
+type PreviewStop={id:string;lat:number|null;lon:number|null;checkout_at?:string|null;trade_name?:string|null;legal_name?:string|null};
 const formatDate=(d:string)=>String(d).slice(0,10).split('-').reverse().join('/');
 export default function Agent(){
  const router=useRouter();
@@ -61,7 +61,21 @@ export default function Agent(){
   const aRank=a.status==='in_progress'?0:1,bRank=b.status==='in_progress'?0:1;
   return aRank-bRank||a.route_date.localeCompare(b.route_date);
  }),[routes]);
- const next=active[0];
+ const next=active[0],nextId=next?.id;
+ const [preview,setPreview]=useState<{id:string;stops:PreviewStop[]}|null>(null);
+ useEffect(()=>{
+  if(!nextId)return;
+  const controller=new AbortController();
+  void fetch('/api/campo/'+encodeURIComponent(nextId),{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw Error('Mapa indisponível');const d=await r.json();if(!controller.signal.aborted&&Array.isArray(d.stops))setPreview({id:nextId,stops:d.stops});}).catch(()=>{if(!controller.signal.aborted)setPreview({id:nextId,stops:[]});});
+  return()=>controller.abort();
+ },[nextId,next?.stops,next?.completed_stops,retry]);
+ const routeStops=preview?.id===nextId?preview?.stops:undefined;
+ const previewPlan=useMemo<FieldPlan|null>(()=>{const points=(routeStops||[]).filter(s=>s.lat!==null&&s.lon!==null&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon))&&Math.abs(Number(s.lat))<=90&&Math.abs(Number(s.lon))<=180).map(s=>({id:s.id,lat:Number(s.lat),lon:Number(s.lon)}));return points.length?{order:points.map(s=>s.id),points,geometry:{type:'LineString',coordinates:[]}}:null;},[routeStops]);
+ const complete=next?Math.max(0,Math.min(next.stops,next.completed_stops||0)):0;
+ const remaining=next?Math.max(0,next.stops-complete):0;
+ const nextStop=routeStops?.find(s=>!s.checkout_at);
+ const doneIds=useMemo(()=>routeStops?.filter(s=>s.checkout_at).map(s=>s.id)||[],[routeStops]);
+
  useEffect(()=>{
   if(!showRoutes)return;
   const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setShowRoutes(false)};
@@ -69,55 +83,23 @@ export default function Agent(){
   return()=>window.removeEventListener('keydown',onKey);
  },[showRoutes]);
  return <Portal title="Minha equipe" immersive>
-  <main className="crew-root crew-home" aria-label="Jornada da equipe">
-   <div className="crew-ambient-map" aria-hidden="true"><FieldNavigationMap plan={ambientPlan} immersive/></div>
-   <div className="crew-map-wash" aria-hidden="true"/>
-   <button type="button" className="crew-session-button" title="Sair da conta" aria-label="Sair da conta" onClick={async()=>{if(window.confirm("Deseja sair da sua conta?")){await authClient.signOut();router.replace("/login")}}}><LogOut size={19}/></button>
-   <div className="crew-top-badge crew-top-badge-light">{loading?'CONSULTANDO ROTAS':active.length+' '+(active.length===1?'ROTA DISPONÍVEL':'ROTAS DISPONÍVEIS')}</div>
-   {error&&<div className="crew-floating-error" role="alert">{error}
-     <button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}><RefreshCw size={18}/> Tentar novamente</button>
-   </div>}
-   {loading&&<div className="crew-center-message crew-loading-state" role="status">
-    <RefreshCw className="crew-loading-icon" size={30} aria-hidden="true"/>
-    <strong>PREPARANDO SUA JORNADA</strong>
-    <p>Consultando as rotas disponibilizadas pela central.</p>
-   </div>}
-   {!loading&&!error&&!next&&<div className="crew-center-message" role="status">
-    <CheckCircle2 size={30}/>
-    <strong>{justCompleted?'PERCURSO FINALIZADO!':'AGUARDANDO LIBERAÇÃO DE ROTAS.'}</strong>
-    <p>{justCompleted?'Todas as visitas foram registradas. A central poderá validar os dados enquanto você aguarda uma nova rota.':'Quando a central publicar sua próxima rota, ela aparecerá aqui.'}</p>
-   </div>}
-   {next&&<div className="crew-home-current crew-home-professional" aria-label="Sua próxima rota">
-    <div className="crew-home-state"><span className="crew-home-live-dot" aria-hidden="true"/>
-     {next.status==='in_progress'?'EM ANDAMENTO':'DISPONÍVEL PARA INICIAR'}</div>
-    <span>SEU PRÓXIMO PERCURSO</span>
-    <strong>{next.campaign_name||'Rota de campo'}</strong>
-    <div className="crew-home-meta">
-     <span><CalendarDays size={15} aria-hidden="true"/>{formatDate(next.route_date)}</span>
-     <span><MapPin size={15} aria-hidden="true"/>{next.stops} {next.stops===1?'empresa':'empresas'}</span>
-    </div>
-   </div>}
-   <footer className="crew-home-footer">
-    {next?<Link className="crew-primary" href={'/campo/'+next.id}>
-      {next.status==='in_progress'?'CONTINUAR PERCURSO':'INICIAR PERCURSO'} <ArrowRight size={22}/>
-     </Link>:<button type="button" className="crew-primary" disabled>{loading?'CONSULTANDO ROTAS...':'AGUARDANDO PRÓXIMA ROTA'}</button>}
-    {active.length>1&&<button type="button" className="crew-extra-link" onClick={()=>setShowRoutes(true)}>
-      <RouteIcon size={16}/> Ver minhas {active.length} rotas
-     </button>}
-    {!next&&!loading&&<button type="button" className="crew-extra-link" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>
-      <RefreshCw size={16}/> Atualizar rotas
-     </button>}
-    <nav className="crew-home-quick-nav" aria-label="Outras funções do agente"><Link href="/visitas"><Camera size={18}/> Minhas visitas</Link><Link href="/reembolsos"><Wallet size={18}/> Minhas despesas</Link></nav>
-   </footer>
-   {showRoutes&&<div className="crew-dialog-backdrop crew-animated-backdrop">
-    <section className="crew-dialog" role="dialog" aria-modal="true" aria-labelledby="crew-routes-title">
-     <button type="button" className="crew-dialog-x" onClick={()=>setShowRoutes(false)} aria-label="Fechar"><X size={21}/></button>
-     <span className="crew-eyebrow">PERCURSOS ATRIBUÍDOS</span><h2 id="crew-routes-title">Escolha uma rota</h2>
-     <div className="crew-route-options">{active.map(r=><Link key={r.id} href={'/campo/'+r.id} className="crew-route-option">
-      <MapPin size={21}/><span><strong>{r.campaign_name}</strong><small>{formatDate(r.route_date)} · {r.stops} paradas · {r.status==='in_progress'?'Em andamento':'Disponível'}</small></span><ArrowRight size={18}/>
-     </Link>)}</div>
-    </section>
-   </div>}
-  </main>
+  <section className="crew-root crew-home mobility-home" aria-label="Jornada da equipe">
+   <div className="mobility-shell">
+    <header className="mobility-header"><div className="mobility-brand"><span className="mobility-brand-icon"><Navigation size={21}/></span><span><strong>Campo</strong><small>SindPetshop-SP</small></span></div><button className="mobility-icon-button" type="button" aria-label="Atualizar rotas" title="Atualizar rotas" onClick={()=>{setLoading(true);setRetry(v=>v+1)}} disabled={loading}><RefreshCw size={20}/></button><Link className="mobility-icon-button" href="/configuracoes" aria-label="Meu perfil"><Settings size={20}/></Link></header>
+    <div className="mobility-intro"><div><span className="mobility-kicker"><span/> Operação de campo</span><h1>Minha<br/>jornada.</h1><p>{loading?'Consultando sua agenda.':next?'Sua próxima rota está aqui.':'Acompanhe as rotas liberadas pela central.'}</p></div><div className="mobility-date"><CalendarDays size={20}/><span>{next?formatDate(next.route_date):'Agenda'}</span></div></div>
+    {error&&<div className="mobility-feedback" role="alert"><strong>Não foi possível carregar as rotas.</strong><p>{error}</p><button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>Tentar novamente <RefreshCw size={16}/></button></div>}
+    {loading?<div className="mobility-empty" role="status"><RefreshCw size={28}/><h2>Preparando sua jornada</h2><p>Consultando a central de operações.</p></div>:!error&&next?<div className="mobility-grid">
+     <div className="mobility-map-card"><div className="mobility-map-content">{previewPlan?<FieldNavigationMap plan={previewPlan} targetId={nextStop?.id} completedIds={doneIds} immersive/>:<div className="mobility-map-empty"><MapPin size={42}/><span>{routeStops?'Localizações não disponíveis':'Carregando paradas…'}</span></div>}</div><div className="mobility-map-top"><span>{next.status==='in_progress'?'Em andamento':'Pronta para iniciar'}</span><span>{previewPlan?'Pontos da rota':'Rota atribuída'}</span></div><div className="mobility-map-info"><div><small>SEU PERCURSO</small><h2>{next.campaign_name||'Rota de campo'}</h2><p>{next.neighborhood_label||'Região atribuída pela central'}</p></div><Link href={'/campo/'+next.id} aria-label="Abrir percurso"><ArrowRight size={23}/></Link></div></div>
+     <div className="mobility-route-controls"><Link className="mobility-cta" href={'/campo/'+next.id}><span><strong>{next.status==='in_progress'?'Continuar jornada':'Iniciar jornada'}</strong><small>{nextStop?.trade_name||nextStop?.legal_name||'Ver próxima parada'}</small></span><span className="mobility-cta-arrow"><ArrowRight size={24}/></span></Link>
+     <div className="mobility-stats"><div><Building2 size={22}/><strong>{next.stops}</strong><span>Empresas na rota</span></div><div><CheckCircle2 size={22}/><strong>{complete}</strong><span>Visitas concluídas</span></div></div>
+     <div className="mobility-progress"><div><strong>{remaining} {remaining===1?'parada restante':'paradas restantes'}</strong><span>{next.stops?Math.round(complete/next.stops*100):0}%</span></div><progress max={Math.max(1,next.stops)} value={complete} aria-label="Progresso da rota"/></div>
+     {active.length>1&&<button className="mobility-all-routes" type="button" onClick={()=>setShowRoutes(true)}><RouteIcon size={19}/> Ver minhas {active.length} rotas <ArrowRight size={18}/></button>}
+     </div>
+    </div>:!error?<div className="mobility-empty" role="status"><CheckCircle2 size={32}/><h2>{justCompleted?'Jornada concluída.':'Sem rota disponível.'}</h2><p>{justCompleted?'Seus registros foram enviados à central.':'Quando a central liberar uma rota, ela aparecerá aqui.'}</p><button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>Atualizar agenda <RefreshCw size={17}/></button></div>:null}
+    <div className="mobility-tools"><h2>Seu espaço de trabalho</h2><div><Link href="/visitas"><span><Camera size={21}/></span><div><strong>Minhas visitas</strong><small>Histórico e registros</small></div><ArrowRight size={18}/></Link><Link href="/reembolsos"><span><Wallet size={21}/></span><div><strong>Despesas</strong><small>Reembolsos e comprovantes</small></div><ArrowRight size={18}/></Link></div></div>
+    <nav className="mobility-dock" aria-label="Navegação do agente"><Link href="/agente" aria-current="page"><span><House size={22}/></span>Início</Link><Link href="/rotas"><span><RouteIcon size={22}/></span>Rotas</Link><Link href="/visitas"><span><Camera size={22}/></span>Visitas</Link><Link href="/reembolsos"><span><Wallet size={22}/></span>Despesas</Link><button type="button" onClick={async()=>{if(window.confirm('Deseja sair da sua conta?')){await authClient.signOut();router.replace('/login')}}}><span><LogOut size={22}/></span>Sair</button></nav>
+   </div>
+   {showRoutes&&<div className="crew-dialog-backdrop crew-animated-backdrop"><section className="crew-dialog" role="dialog" aria-modal="true" aria-labelledby="crew-routes-title"><button type="button" className="crew-dialog-x" onClick={()=>setShowRoutes(false)} aria-label="Fechar"><X size={21}/></button><h2 id="crew-routes-title">Escolha uma rota</h2><div className="crew-route-options">{active.map(r=><Link key={r.id} href={'/campo/'+r.id} className="crew-route-option"><MapPin size={21}/><span><strong>{r.campaign_name}</strong><small>{formatDate(r.route_date)} · {r.stops} paradas · {r.status==='in_progress'?'Em andamento':'Disponível'}</small></span><ArrowRight size={18}/></Link>)}</div></section></div>}
+  </section>
  </Portal>;
 }
