@@ -52,3 +52,36 @@ jobs:
             sleep 1
           done
           npm run test:smoke || { cat /tmp/sind-next.log; exit 1; }
+
+      - name: Instalar navegador de teste isolado
+        if: github.ref == 'refs/heads/feat/campo-ux-v2-20261201'
+        run: |
+          npm install --prefix /tmp/horizon-browser --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          /tmp/horizon-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Renderizar telas em mobile e desktop (fixtures sem dados reais)
+        if: github.ref == 'refs/heads/feat/campo-ux-v2-20261201'
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          DATABASE_NEON_AUTH_BASE_URL: https://ci-auth.example.com
+          NEON_AUTH_COOKIE_SECRET: ci-only-dummy-cookie-secret-not-for-production-123456
+          OPENROUTESERVICE_API_KEY: ci-dummy-no-api-requests
+          SMOKE_BASE_URL: http://127.0.0.1:3100
+          PLAYWRIGHT_MODULE_PATH: /tmp/horizon-browser/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          npm run start -- --port 3100 > /tmp/sind-browser.log 2>&1 &
+          NEXT_PID=$!
+          trap 'kill "$NEXT_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS "$SMOKE_BASE_URL/login" >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/smoke-browser.mjs
+      - name: Guardar capturas sintéticas para revisão
+        if: always() && github.ref == 'refs/heads/feat/campo-ux-v2-20261201'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: horizon-browser-smoke
+          path: browser-smoke-results/
+          retention-days: 3
+          if-no-files-found: ignore
