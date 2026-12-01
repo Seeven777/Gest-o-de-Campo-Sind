@@ -71,7 +71,7 @@ export default function Agent(){
   return()=>controller.abort();
  },[nextId,next?.stops,next?.completed_stops,retry]);
  const routeStops=preview?.id===nextId?preview?.stops:undefined;
- const previewPlan=useMemo<FieldPlan|null>(()=>{const points=(routeStops||[]).filter(s=>s.lat!==null&&s.lon!==null&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon))&&Math.abs(Number(s.lat))<=90&&Math.abs(Number(s.lon))<=180).map(s=>({id:s.id,lat:Number(s.lat),lon:Number(s.lon)}));return points.length?{order:points.map(s=>s.id),points,geometry:{type:'LineString',coordinates:[]}}:null;},[routeStops]);
+ const previewPlan=useMemo<FieldPlan|null>(()=>{const points=(routeStops||[]).filter(hasCoordinates).map(s=>({id:s.id,lat:Number(s.lat),lon:Number(s.lon)}));return points.length?{order:points.map(s=>s.id),points,geometry:{type:'LineString',coordinates:[]}}:null;},[routeStops]);
  const complete=next?Math.max(0,Math.min(next.stops,next.completed_stops||0)):0;
  const remaining=next?Math.max(0,next.stops-complete):0;
  const nextStop=routeStops?.find(s=>!s.checkout_at);

@@ -434,6 +434,7 @@ function CampoGuiadoSession({id}:{id:string}){
  },[started,id]);
  async function arrive(){
   if(!current||busy||visitMutation.current)return;
+  if(driving){setError('Pare o veículo antes de confirmar a chegada.');return;}
   visitMutation.current=true;
   const stopId=current.id;
   setArrivalDialog(false);setBusy(true);setArrivalPhase('locating');setError('');setNotice('');
@@ -557,7 +558,7 @@ function CampoGuiadoSession({id}:{id:string}){
    </div>
    {stage==='travel'&&!sentScreen&&<div className="crew-instructions" aria-live="off">
     <span className="crew-turn-arrow">{turnIcon}</span>
-    <div key={nextTurn?.instruction||'waiting'} className="crew-turn-details"><strong>{legBusy?'CALCULANDO CAMINHO...':navigationStatus?.offRoute?'CONFIRA SEU TRAJETO':nextTurn?.instruction||'SIGA ATÉ A EMPRESA'}</strong>
+    <div key={nextTurn?.instruction||'waiting'} className="crew-turn-details"><strong>{legBusy?'CALCULANDO CAMINHO...':navigationStatus?.offRoute?'CONFIRA SEU TRAJETO':nextTurn?.instruction||(!target?'NAVEGUE PELO ENDEREÇO':'SIGA ATÉ A EMPRESA')}</strong>
      <small>{navigationStatus?.offRoute?'Pare em local seguro para conferir o caminho.':
       navigationStatus?.distanceToTurn!=null?'Em '+fmtDistance(navigationStatus.distanceToTurn)+', siga a orientação.':
       [current?.street,current?.street_number,current?.city].filter(Boolean).join(', ')||'Acompanhe o mapa até a empresa.'}</small></div>
@@ -579,7 +580,7 @@ function CampoGuiadoSession({id}:{id:string}){
      </div>}
      {!sentScreen&&(stage==='prepare'||stage==='ready')&&<div className="crew-center-message crew-start-card">
       <RouteIcon size={32}/><strong>{missingLocations.length?'Confira os endereços':remaining+' '+(remaining===1?'empresa no percurso':'empresas no percurso')}</strong>
-      <p>{data?.route.campaign_name||'Rota atribuída'}</p>{missingLocations.length>0&&<div className="horizon-address-list"><p>{missingLocations.length} {missingLocations.length===1?'parada sem coordenadas':'paradas sem coordenadas'}. O mapa só será exibido após localizar as empresas.</p>{missingLocations.slice(0,5).map(stop=><div key={stop.id}><strong>{stop.trade_name||stop.legal_name}</strong><small>{[stop.street,stop.street_number,stop.city,stop.state].filter(Boolean).join(', ')||'Endereço incompleto'}</small></div>)}{missingLocations.length>5&&<small>Mais {missingLocations.length-5} paradas pendentes.</small>}{!canUseAddressMode&&<p>Solicite à central a correção dos endereços incompletos.</p>}</div>}<small className="crew-gps-consent">Ao iniciar, sua localização será compartilhada com a central durante a rota e encerrada ao concluir ou sair.</small>
+      <p>{data?.route.campaign_name||'Rota atribuída'}</p>{missingLocations.length>0&&<div className="horizon-address-list"><p>{missingLocations.length} {missingLocations.length===1?'parada sem coordenadas':'paradas sem coordenadas'}. As paradas sem coordenadas não aparecem no mapa.</p>{missingLocations.slice(0,5).map(stop=><div key={stop.id}><strong>{stop.trade_name||stop.legal_name}</strong><small>{[stop.street,stop.street_number,stop.city,stop.state].filter(Boolean).join(', ')||'Endereço incompleto'}</small></div>)}{missingLocations.length>5&&<small>Mais {missingLocations.length-5} paradas pendentes.</small>}{!canUseAddressMode&&<p>Solicite à central a correção dos endereços incompletos.</p>}</div>}<small className="crew-gps-consent">Ao iniciar, sua localização será compartilhada com a central durante a rota e encerrada ao concluir ou sair.</small>
      </div>}
      {stage==='travel'&&!sentScreen&&<CrewTravelPanel key={current?.id||id}
       stopId={current?.id||''} index={activeIndex} total={ordered.length} completed={complete}

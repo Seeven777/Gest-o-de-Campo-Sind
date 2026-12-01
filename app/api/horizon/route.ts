@@ -22,7 +22,7 @@ export async function GET(){return withRole(['admin','supervisor'],async()=>{
  union all
  select 'route',r.id::text,r.created_at,c.name,p.full_name,r.id::text from routes r join campaigns c on c.id=r.campaign_id join app_profiles p on p.auth_user_id=r.agent_id where r.status<>'cancelled'
  ) events order by at desc limit 20`),
- sql.query(`select p.agent_id as id,p.route_id,pr.full_name as name,p.last_seen_at,ST_Y(p.last_position::geometry) as lat,ST_X(p.last_position::geometry) as lon
+ sql.query(`select p.agent_id as id,p.route_id,pr.full_name as name,p.last_seen_at,p.accuracy_m,ST_Y(p.last_position::geometry) as lat,ST_X(p.last_position::geometry) as lon
  from agent_live_presence p join app_profiles pr on pr.auth_user_id=p.agent_id join routes r on r.id=p.route_id
  where p.active and pr.is_active and r.status in ('published','in_progress') and p.last_seen_at>now()-interval '2 minutes' and p.last_position is not null order by p.last_seen_at desc limit 150`),
  sql.query(`select (select count(*)::int from visits where checkout_at is not null and (checkout_at at time zone 'America/Sao_Paulo')::date=(now() at time zone 'America/Sao_Paulo')::date) as visits_today,

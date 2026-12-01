@@ -5,14 +5,14 @@ import {Activity,ArrowRight,Building2,CheckCircle2,Clock3,MapPin,Navigation,Refr
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
 import {hasCoordinates} from '@/lib/horizon-field';
 type RouteRow={id:string;route_date:string;status:string;name:string;agent:string;total:number;completed:number;missing:number;city:string};
-type Agent={id:string;route_id:string;name:string;last_seen_at:string;lat:number;lon:number};
+type Agent={id:string;route_id:string;name:string;last_seen_at:string;lat:number;lon:number;accuracy_m:number|null};
 type EventRow={kind:string;id:string;at:string;title:string;detail:string;route_id:string|null};
 type Snapshot={routes:RouteRow[];agents:Agent[];events:EventRow[];stats:{visits_today:number;review_pending:number;unidentified:number;active_routes:number};updated_at:string};
 type Stop={id:string;trade_name?:string;legal_name:string;street?:string;street_number?:string;city?:string;lat:number|null;lon:number|null;completed:boolean};
 const fmt=(v:number)=>Number(v).toLocaleString('pt-BR');
 const date=(v:string)=>v.slice(0,10).split('-').reverse().join('/');
 const clock=(v:string)=>new Date(v).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
-const status=(v:string)=>({draft:'Rascunho',published:'Publicada',in_progress:'Em campo',completed:'Concluída'}[v]||v);
+const status=(v:string)=>(({draft:'Rascunho',published:'Publicada',in_progress:'Em campo',completed:'Concluída'} as Record<string,string>)[v]||v);
 const eventLabel=(v:string)=>v==='visit'?'Visita concluída':v==='discovery'?'Empresa encontrada':'Rota criada';
 export function HorizonCommandCenter(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[error,setError]=useState(''),[tick,setTick]=useState(0),[filter,setFilter]=useState('all'),[query,setQuery]=useState(''),[selected,setSelected]=useState<string|null>(null);
@@ -46,7 +46,7 @@ export function HorizonCommandCenter(){
   <div className="horizon-pulse"><div><Navigation size={17}/><span>GPS recente</span><strong>{n(snapshot?.agents.length)}</strong></div><div><Route size={17}/><span>Rotas em andamento</span><strong>{n(snapshot?.stats.active_routes)}</strong></div><Link href="/visitas"><CheckCircle2 size={17}/><span>Visitas hoje</span><strong>{n(snapshot?.stats.visits_today)}</strong></Link><Link href="/validacoes"><AlertTriangle size={17}/><span>Para validar</span><strong>{n(snapshot?.stats.review_pending)}</strong></Link></div>
   <div className="horizon-workspace">
    <div className="horizon-map-area"><div className="horizon-map-head"><div><small>MONITORAMENTO TERRITORIAL</small><h2>{selectedRoute?.name||'Equipe em campo'}</h2></div>{selected&&<button type="button" aria-label="Limpar seleção" onClick={()=>{setSelected(null);setDetailError('')}}><X size={20}/></button>}</div>
-    <div className="horizon-real-map">{plan?<FieldNavigationMap plan={plan} compact immersive kind={selected?'stop':'agent'} completedIds={stops?.filter(s=>s.completed).map(s=>s.id)||[]} current={selected&&currentAgent?{lat:currentAgent.lat,lon:currentAgent.lon,accuracy:0}:null} follow={false}/>:<div className="horizon-map-zero"><MapPin size={38}/><strong>{selected?'Sem pontos confirmados':snapshot?'Nenhum GPS recente':'Carregando mapa'}</strong><span>{selected?'Confira os endereços no painel da rota.':'Os agentes aparecem durante o compartilhamento autorizado da jornada.'}</span></div>}</div>
+    <div className="horizon-real-map">{plan?<FieldNavigationMap plan={plan} compact immersive kind={selected?'stop':'agent'} completedIds={stops?.filter(s=>s.completed).map(s=>s.id)||[]} current={selected&&currentAgent&&currentAgent.accuracy_m!=null?{lat:Number(currentAgent.lat),lon:Number(currentAgent.lon),accuracy:Number(currentAgent.accuracy_m)}:null} follow={false}/>:<div className="horizon-map-zero"><MapPin size={38}/><strong>{selected?'Sem pontos confirmados':snapshot?'Nenhum GPS recente':'Carregando mapa'}</strong><span>{selected?'Confira os endereços no painel da rota.':'Os agentes aparecem durante o compartilhamento autorizado da jornada.'}</span></div>}</div>
     <div className="horizon-map-foot"><span>{selected?'Pontos cadastrados · sem traçado viário':'Posições recebidas nos últimos 2 minutos'}</span><Link href="/localizacoes">Monitoramento <ArrowRight size={15}/></Link></div>
    </div>
    <aside className="horizon-inspector">
