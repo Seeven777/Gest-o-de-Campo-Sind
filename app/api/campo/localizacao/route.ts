@@ -56,8 +56,10 @@ export async function POST(req:Request){
   const result=await sql.transaction([
    sql.query('select auth_user_id from app_profiles where auth_user_id=$1 and is_active=true and role=\'agent\' for update',[u.id]),
    sql.query(`select set_config('app.gps_start_allowed',case when
-    exists(select 1 from routes where id=$2 and agent_id=$1 and status in ('published','in_progress'))
-    and not exists(select 1 from routes where agent_id=$1 and id<>$2 and status='in_progress')
+    exists(select 1 from app_profiles where auth_user_id=$1 and is_active=true and role='agent')
+    and exists(select 1 from routes where id=$2 and agent_id=$1 and status in ('published','in_progress'))
+    and (exists(select 1 from routes where id=$2 and agent_id=$1 and status='in_progress')
+      or not exists(select 1 from routes where agent_id=$1 and id<>$2 and status='in_progress'))
     and not exists(select 1 from agent_live_presence where agent_id=$1 and route_id<>$2 and active=true and last_seen_at>now()-interval '2 minutes')
     then 'yes' else 'no' end,true) as allowed`,[u.id,route]),
    sql.query(`insert into agent_live_presence(agent_id,route_id,active,consent_at,started_at,last_seen_at,last_position,accuracy_m)

@@ -11,7 +11,7 @@ type Point={id:string;position_order:number;legal_name:string;trade_name:string|
 type Coordinates=[number,number];
 
 async function ors(url:string,init:RequestInit,token:string,accept:'application/json'|'application/geo+json'='application/json'){
- const signal=AbortSignal.timeout(15000);
+ const signal=AbortSignal.timeout(url.includes('/geocode/')?7000:12000);
  const response=await fetch(url,{...init,signal,headers:{Authorization:token,Accept:accept,...(init.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
  if(!response.ok){const detail=(await response.text()).slice(0,250);throw new Error('Roteirizador indisponível (HTTP '+response.status+'): '+detail);}
  return response.json();

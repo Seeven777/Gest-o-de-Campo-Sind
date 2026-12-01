@@ -274,11 +274,12 @@ function CampoGuiadoSession({id}:{id:string}){
  const remaining=ordered.length-complete;
  const currentStopId=current?.id;
  const havePosition=!!position;
- const routeGpsReady=!!position&&position.accuracy<=100&&!gpsNeedsRecovery;
- const legKey=JSON.stringify([id,currentStopId,target?.lat,target?.lon,rerouteToken]);
+ const routeOriginReady=!!position&&Number.isFinite(position.accuracy)&&position.accuracy>=0&&position.accuracy<=5000&&!gpsNeedsRecovery;
+ const routeGpsReady=routeOriginReady&&!!position&&position.accuracy<=60;
+ const legKey=JSON.stringify([id,currentStopId,target?.lat,target?.lon,routeGpsReady,rerouteToken]);
  const leg=started&&havePosition&&legResult?.key===legKey?legResult.route:null;
  useEffect(()=>{
-  if(stage!=='travel'||!started||!currentStopId||!target||!havePosition||!routeGpsReady){setLegBusy(false);return}
+  if(stage!=='travel'||!started||!currentStopId||!target||!havePosition||!routeOriginReady){setLegBusy(false);return}
   const p=positionRef.current;
   if(!p)return;
   const ctrl=new AbortController();
@@ -300,7 +301,7 @@ function CampoGuiadoSession({id}:{id:string}){
   return()=>{alive=false;ctrl.abort()};
  // O mapa consulta um novo trecho somente ao iniciar, trocar de parada ou pedir recálculo.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[id,stage,started,currentStopId,target?.lat,target?.lon,havePosition,routeGpsReady,rerouteToken]);
+ },[id,stage,started,currentStopId,target?.lat,target?.lon,havePosition,routeOriginReady,routeGpsReady,rerouteToken]);
  const navigationStatus=useMemo(()=>gpsNeedsRecovery?null:roadProgress(leg,position),[leg,position,gpsNeedsRecovery]);
  // Only recalculate after sustained deviation with fresh accurate GPS; no request per ping.
  useEffect(()=>{
@@ -544,8 +545,8 @@ function CampoGuiadoSession({id}:{id:string}){
    </div>
    {stage==='travel'&&!sentScreen&&<div className="crew-instructions" aria-live="off">
     <span className="crew-turn-arrow">{turnIcon}</span>
-    <div key={nextTurn?.instruction||'waiting'} className="crew-turn-details"><strong>{legBusy?'Calculando percurso…':!routeGpsReady?'Aguardando GPS preciso':navigationStatus?.offRoute?'Recalculando quando possível':nextTurn?.instruction||(leg?'Percurso até a empresa':'Abra o Waze para navegar')}</strong>
-     <small>{!routeGpsReady?'Aguarde a localização com o veículo parado.':navigationStatus?.offRoute?'Confira o caminho com segurança.':
+    <div key={nextTurn?.instruction||'waiting'} className="crew-turn-details"><strong>{legBusy?'Calculando percurso…':!routeGpsReady?(leg?'Prévia do percurso':'Aguardando GPS preciso'):navigationStatus?.offRoute?'Recalculando quando possível':nextTurn?.instruction||(leg?'Percurso até a empresa':'Abra o Waze para navegar')}</strong>
+     <small>{!routeGpsReady?(leg?'Origem aproximada; conversões aguardam GPS preciso.':'Aguarde a localização com o veículo parado.'):navigationStatus?.offRoute?'Confira o caminho com segurança.':
       navigationStatus?.distanceToTurn!=null?'Em '+fmtDistance(navigationStatus.distanceToTurn)+', siga a orientação.':
       [current?.street,current?.street_number,current?.city].filter(Boolean).join(', ')||'Acompanhe o mapa até a empresa.'}</small></div>
    </div>}
@@ -575,8 +576,8 @@ function CampoGuiadoSession({id}:{id:string}){
        ?fmtDistance(navigationStatus.remainingRoadM):distance!==null?fmtDistance(distance):'—'}
       distanceKind={navigationStatus?.remainingRoadM!=null?'pela rota':'em linha reta'} etaLabel={navigationStatus?.remainingSeconds!=null?Math.max(1,Math.ceil(navigationStatus.remainingSeconds/60))+' min estimados':undefined} wazeUrl={wazeLink}
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
-      gpsMessage={gpsAccuracyText} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeGpsReady))} error={error}
-      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} routingBusy={legBusy} onRetryRoute={target&&routeGpsReady?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}}
+      gpsMessage={gpsAccuracyText} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
+      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
