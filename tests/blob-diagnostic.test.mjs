@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('teste de Blob administrativo não expõe segredos nem modifica evidências',()=>{const s=read('app/api/admin/testar-fotografia/route.ts');assert.match(s,/u.role!=='admin'/);assert.match(s,/list\(\{prefix:'horizon-diagnostics\/',limit:1/);assert.doesNotMatch(s,/\b(?:put|del|get)\(/);assert.doesNotMatch(s,/console\./);assert.match(s,/raw\.startsWith\('BLOB_READ_WRITE_TOKEN='\)/);assert.match(s,/isConfiguredService\(raw,'blob'\)/);});
