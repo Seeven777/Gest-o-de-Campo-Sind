@@ -105,7 +105,7 @@ try{
      await form.getByRole('button',{name:'Registrar pagamento efetuado',exact:true}).click();
      await page.getByText('Registrar pagamento efetuado — registro salvo com histórico.',{exact:true}).waitFor({state:'visible',timeout:10000});
      await page.getByRole('button',{name:'Todas',exact:true}).click();
-     await page.getByText('Pagamento informado pelo RH',{exact:true}).waitFor({state:'visible',timeout:10000});
+     await page.getByRole('article').getByText('Pagamento informado pelo RH',{exact:true}).waitFor({state:'visible',timeout:10000});
      assert.deepEqual(financeActions,['review','pay']);
     }
     const title=await page.locator('body').innerText();
