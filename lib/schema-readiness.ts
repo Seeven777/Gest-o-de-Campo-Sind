@@ -6,9 +6,11 @@ export type SchemaReadiness={
  rh:boolean;
  rolesCadastro:boolean;
  rolesRh:boolean;
+ fieldDiscovery:boolean;
 };
 export async function getSchemaReadiness():Promise<SchemaReadiness>{
  const [row]=await db().query(`select
+  (exists(select 1 from information_schema.columns where table_schema='public' and table_name='visits' and column_name='worker_count') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='establishments' and column_name='discovery_key') and exists(select 1 from information_schema.columns where table_schema='public' and table_name='establishments' and column_name='cnpj' and is_nullable='YES')) as field_discovery,
   exists(select 1 from information_schema.columns
    where table_schema='public' and table_name='registration_records'
    and column_name='official_verified_at') as cadastro,
@@ -34,7 +36,7 @@ export async function getSchemaReadiness():Promise<SchemaReadiness>{
     ('public.access_invitations'::regclass,'access_invitations_role_check'))
    and position('rh' in pg_get_constraintdef(c.oid))>0) as roles_rh`);
  return {cadastro:row?.cadastro===true,rh:row?.rh===true,
-  rolesCadastro:row?.roles_cadastro===true,rolesRh:row?.roles_rh===true};
+  rolesCadastro:row?.roles_cadastro===true,rolesRh:row?.roles_rh===true,fieldDiscovery:row?.field_discovery===true};
 }
 export async function isSchemaReady(feature:'cadastro'|'rh'){
  const ready=await getSchemaReadiness();

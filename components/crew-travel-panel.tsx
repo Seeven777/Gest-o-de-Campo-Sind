@@ -1,12 +1,12 @@
 'use client';
 import {useState} from 'react';
-import {ChevronDown,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Navigation} from 'lucide-react';
+import {Building2,ChevronDown,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Navigation} from 'lucide-react';
 
 type Props={
  stopId:string;index:number;total:number;completed:number;name:string;distanceLabel:string;distanceKind:string;
  wazeUrl:string|null;driving:boolean;busy:boolean;gpsUnavailable:boolean;
  gpsMessage:string;navigationError:boolean;error:string;
- onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;
+ onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
  onBlockedWaze:()=>void;onWazeOpen:()=>void;
 };
 
@@ -49,6 +49,7 @@ export function CrewTravelPanel(p:Props){
     {p.gpsMessage||'Sinal GPS indisponível'}. Aguarde o sinal com o veículo parado.</p>}
    {p.navigationError&&<p className="crew-sheet-note">Confira o endereço antes de seguir. O trajeto viário está indisponível.</p>}
    {p.error&&!p.gpsUnavailable&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
+   <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa encontrada</button>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}
     aria-controls={'crew-more-'+p.stopId} disabled={p.driving}
     onClick={()=>setExpanded(v=>!v)}>

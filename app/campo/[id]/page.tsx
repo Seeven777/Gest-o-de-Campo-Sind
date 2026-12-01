@@ -3,6 +3,8 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useParams,useRouter} from 'next/navigation';
 import {Portal} from '@/components/portal';
+import {parseWorkerAnswer} from '@/lib/field-discovery';
+import {FieldCompanyDialog} from '@/components/field-company-dialog';
 import {FieldNavigationMap,type ActiveLeg,type CurrentPosition,type FieldPlan} from '@/components/field-navigation-map';
 import {ArrowLeft,ArrowRight,Camera,CheckCircle2,LocateFixed,MapPin,Navigation,Route as RouteIcon,X,ExternalLink,RotateCcw,CornerUpLeft,CornerUpRight,MoveUp} from 'lucide-react';
 import {CrewTravelPanel} from '@/components/crew-travel-panel';
@@ -15,7 +17,7 @@ import '../equipe-finish.css';
 
 type Stop={
  id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;
- city:string|null;state:string|null;cnpj:string;lat:number|null;lon:number|null;
+ city:string|null;state:string|null;cnpj:string|null;lat:number|null;lon:number|null;
  visit_id:string|null;checkin_at:string|null;checkout_at:string|null;review_status:string|null;review_notes?:string|null;has_photo:boolean;
 };
 type ArrivalPhase='locating'|'saving'|null;
@@ -199,6 +201,7 @@ function CampoGuiadoSession({id}:{id:string}){
  const [recentBreaks,setRecentBreaks]=useState<{id:string;reason_label:string;created_at:string}[]>([]);
  const breakRequestIdRef=useRef<string|null>(null);
  const [questionIndex,setQuestionIndex]=useState(0),[answers,setAnswers]=useState<Answers>(blankAnswers),[notes,setNotes]=useState('');
+ const [workers,setWorkers]=useState(''),[companyOpen,setCompanyOpen]=useState(false);
  const [arrivalPhase,setArrivalPhase]=useState<ArrivalPhase>(null);
  const [leg,setLeg]=useState<ActiveLeg|null>(null),[legBusy,setLegBusy]=useState(false),[legError,setLegError]=useState('');
  const [rerouteToken,setRerouteToken]=useState(0);
@@ -259,7 +262,8 @@ function CampoGuiadoSession({id}:{id:string}){
  const driving=!!position&&position.speed!=null&&position.speed>1.8&&position.accuracy<=100&&
   signalTick>0&&signalTick-(position.timestamp||0)<20000;
  const nextQuestion=shownQuestions[Math.min(questionIndex,shownQuestions.length-1)];
- const finalQuestion=questionIndex>=shownQuestions.length-1;
+ const finalQuestion=questionIndex>=shownQuestions.length;
+ const totalQuestions=shownQuestions.length+1;
  const gpsStale=started&&!!position&&signalTick>0&&signalTick-lastGpsAt>90000;
  const gpsNeedsRecovery=started&&(gpsIssue||gpsStale);
  const gpsLowAccuracy=started&&(!position||position.accuracy>500||gpsNeedsRecovery);
@@ -326,8 +330,8 @@ function CampoGuiadoSession({id}:{id:string}){
  const turnIcon=nextTurn?.type===0||nextTurn?.type===2||nextTurn?.type===4||nextTurn?.type===12?
   <CornerUpLeft size={26}/>:nextTurn?.type===1||nextTurn?.type===3||nextTurn?.type===5||nextTurn?.type===13?
   <CornerUpRight size={26}/>:nextTurn?.type===9?<RotateCcw size={26}/>:<MoveUp size={26}/>;
- async function calculate():Promise<boolean>{
-  if(!data)return false;
+ async function calculate(routeData:RouteData|null=data):Promise<boolean>{
+  if(!routeData)return false;
   setBusy(true);setError('');setNotice('');
   try{
    let start:CurrentPosition|undefined;
@@ -345,7 +349,7 @@ function CampoGuiadoSession({id}:{id:string}){
    }
    if(!saved)throw Error('Não foi possível concluir o cálculo. Tente novamente.');
    setPlan(saved);
-   try{sessionStorage.setItem(cacheKey,JSON.stringify({expires:Date.now()+8*3600000,fingerprint:fieldRouteFingerprint(data.route.route_date,data.stops),plan:saved}))}catch{}
+   try{sessionStorage.setItem(cacheKey,JSON.stringify({expires:Date.now()+8*3600000,fingerprint:fieldRouteFingerprint(routeData.route.route_date,routeData.stops),plan:saved}))}catch{}
    if(saved.route_warning)setNotice(saved.route_warning);
    return true;
   }catch(e){setError(e instanceof Error?e.message:'Falha no cálculo.');return false;}
@@ -470,17 +474,17 @@ function CampoGuiadoSession({id}:{id:string}){
   finally{photoUpload.current=false;setPhotoBusy(false)}
  }
  async function finish(){
-  if(!current?.visit_id||busy||visitMutation.current||shownQuestions.some(q=>!answers[q.key]))return;
+  if(!current?.visit_id||busy||visitMutation.current||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined)return;
   visitMutation.current=true;
   const stopId=current.id,visitId=current.visit_id;
   setBusy(true);setError('');setNotice('');
   try{
-   const result=await send<{error?:string;ok?:boolean;route_completed?:boolean;already_registered?:boolean}>('/api/campo/visita',{action:'finish',stop_id:stopId,visit_id:visitId,...answers,regularity_note:answers.regularity_note||'not_evaluated',notes});
+   const result=await send<{error?:string;ok?:boolean;route_completed?:boolean;already_registered?:boolean}>('/api/campo/visita',{action:'finish',stop_id:stopId,visit_id:visitId,...answers,regularity_note:answers.regularity_note||'not_evaluated',worker_count:parseWorkerAnswer(workers),notes});
    // Resposta confirmada: avança diretamente, sem esperar outra consulta de toda a rota.
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
     stop.id===stopId?{...stop,checkout_at:new Date().toISOString(),review_status:'pending'}:stop
    )}:previous);
-   setQuestionIndex(0);setAnswers(blankAnswers());setNotes('');
+   setQuestionIndex(0);setAnswers(blankAnswers());setNotes('');setWorkers('');
    setSentName(current.trade_name||current.legal_name);setSentScreen(true);
    setFollow(true);setRecenterToken(n=>n+1);
    if(result.route_completed===true){
@@ -495,7 +499,7 @@ function CampoGuiadoSession({id}:{id:string}){
  async function startJourney(){
   if(busy)return;
   if(!plan){const planned=await calculate();if(!planned)return;}
-  await begin();
+  if(!started)await begin();
  }
  async function openBreak(){
   if(driving){setError('Pare o veículo em local seguro antes de registrar uma parada.');return;}
@@ -578,14 +582,14 @@ function CampoGuiadoSession({id}:{id:string}){
       gpsMessage={gpsAccuracyText} navigationError={!!legError} error={error}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
-      onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()}
+      onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
       onBlockedWaze={()=>setError('Abra o Waze somente com o veículo parado.')}
       onWazeOpen={()=>{wazeHandoffAt.current=Date.now()}}
      />}
      {(stage==='prepare'||stage==='ready'||stage==='done'||sentScreen)&&
       <footer className="crew-fixed-footer">
        {error&&<p className="crew-inline-error" role="alert">{error}</p>}
-       {notice&&stage==='ready'&&<p className="crew-inline-info" role="status">{notice}</p>}
+       {notice&&(stage==='ready'||stage==='prepare')&&<p className="crew-inline-info" role="status">{notice}</p>}
        {progress&&<p className="crew-inline-info" role="status">{progress}</p>}
        {sentScreen?(remaining>0?<button type="button" className="crew-primary"
           onClick={()=>{setSentScreen(false);setFollow(true);setRecenterToken(v=>v+1);setRerouteToken(v=>v+1)}}>
@@ -594,7 +598,7 @@ function CampoGuiadoSession({id}:{id:string}){
         stage==='done'?<Link href="/agente?finalizada=1" className="crew-primary">VOLTAR À MINHA JORNADA <ArrowRight size={20}/></Link>:
         <button type="button" className="crew-primary" disabled={busy}
          onClick={()=>void startJourney()}>
-         {busy?'PREPARANDO PERCURSO...':'INICIAR PERCURSO'} <Navigation size={22}/>
+         {busy?'PREPARANDO PERCURSO...':started?'RECALCULAR E CONTINUAR':'INICIAR PERCURSO'} <Navigation size={22}/>
         </button>}
       </footer>}
     </div>}
@@ -612,14 +616,20 @@ function CampoGuiadoSession({id}:{id:string}){
       {notice&&<p className="crew-inline-info">{notice}</p>}
      </>}
      {stage==='questions'&&<>
-      <div className="crew-question-progress"><span>PERGUNTA {questionIndex+1} DE {shownQuestions.length}</span><span><CheckCircle2 size={16}/> FOTO RECEBIDA</span></div>
+      <div className="crew-question-progress"><span>PERGUNTA {questionIndex+1} DE {totalQuestions}</span><span><CheckCircle2 size={16}/> FOTO RECEBIDA</span></div>
       <div className="crew-question-meter" role="progressbar" aria-valuemin={0}
-       aria-valuemax={shownQuestions.length} aria-valuenow={questionIndex+1} aria-label="Progresso das perguntas">
-       <span style={{width:((questionIndex+1)/shownQuestions.length*100)+'%'}}/>
+       aria-valuemax={totalQuestions} aria-valuenow={questionIndex+1} aria-label="Progresso das perguntas">
+       <span style={{width:((questionIndex+1)/totalQuestions*100)+'%'}}/>
       </div>
       {current?.review_status==='needs_more'&&current.review_notes&&
        <p className="crew-inline-error">A central solicitou revisão: {current.review_notes}</p>}
-      <QuestionView question={nextQuestion} value={answers[nextQuestion.key]} onChange={v=>answer(nextQuestion.key,v)}/>
+      {!finalQuestion&&<QuestionView question={nextQuestion} value={answers[nextQuestion.key]} onChange={v=>answer(nextQuestion.key,v)}/>}
+      {finalQuestion&&<div className="crew-observation-field crew-worker-field">
+       <label htmlFor="crew-workers">Quantos trabalhadores há na empresa?</label>
+       <p className="crew-field-help">Informe a quantidade confirmada no local. Não estime se não souber.</p>
+       <input id="crew-workers" type="number" inputMode="numeric" min={0} max={100000} step={1} value={workers==='unknown'?'':workers} disabled={workers==='unknown'} onChange={e=>setWorkers(e.target.value)} placeholder="Ex.: 8"/>
+       <label className="crew-worker-unknown"><input type="checkbox" checked={workers==='unknown'} onChange={e=>setWorkers(e.target.checked?'unknown':'')}/> Não foi possível confirmar</label>
+      </div>}
       {finalQuestion&&<div className="crew-observation-field">
        <label className="crew-observation-label" htmlFor="crew-notes">Observações (opcional)</label>
        <textarea id="crew-notes" rows={3} maxLength={2000} value={notes}
@@ -647,7 +657,7 @@ function CampoGuiadoSession({id}:{id:string}){
       <div className="crew-form-navigation">
        <button type="button" className="crew-back" disabled={busy||questionIndex===0}
         onClick={()=>setQuestionIndex(i=>Math.max(0,i-1))}><ArrowLeft size={18}/> VOLTAR</button>
-       {finalQuestion?<button type="button" className="crew-primary" disabled={busy||shownQuestions.some(q=>!answers[q.key])}
+       {finalQuestion?<button type="button" className="crew-primary" disabled={busy||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
         onClick={()=>void finish()}>
         {busy?'ENVIANDO...':'ENVIAR VISITA'} <ArrowRight size={18}/></button>:
         <button type="button" className="crew-primary" disabled={!answers[nextQuestion.key]}
@@ -655,6 +665,9 @@ function CampoGuiadoSession({id}:{id:string}){
       </div>}
     </footer>
    </section>}
+   {companyOpen&&<FieldCompanyDialog routeId={id} driving={driving} onClose={()=>setCompanyOpen(false)} onAdded={async()=>{
+    const refreshed=await reload();try{sessionStorage.removeItem(cacheKey)}catch{};setPlan(null);setLeg(null);setLegError('');setCompanyOpen(false);setNotice('Empresa incluída no percurso. Recalcule a rota para continuar.');if(await calculate(refreshed)){setNotice('Empresa incluída e percurso atualizado.');setRerouteToken(v=>v+1);}
+   }}/>}
    {arrivalPhase&&<div className="crew-dialog-backdrop crew-animated-backdrop" role="status" aria-live="polite">
     <div className="crew-dialog"><LocateFixed size={34}/><strong>{arrivalPhase==='locating'?'VERIFICANDO LOCALIZAÇÃO...':'REGISTRANDO CHEGADA...'}</strong>
      <p>Aguarde a confirmação da central; não feche a tela.</p></div>

@@ -36,6 +36,7 @@ test('versões antigas, vazias e expiradas não são reutilizadas',()=>{
 test('jornada utiliza assinatura tanto ao salvar quanto ao recuperar',()=>{
  const src=readFileSync(new URL('../app/campo/[id]/page.tsx',import.meta.url),'utf8');
  assert.match(src,/canReuseFieldPlanCache\(cached,route\.route\.route_date,route\.stops,Date\.now\(\)\)/);
- assert.match(src,/fingerprint:fieldRouteFingerprint\(data\.route\.route_date,data\.stops\)/);
+ assert.match(src,/fingerprint:fieldRouteFingerprint\(routeData\.route\.route_date,routeData\.stops\)/);
+ assert.match(src,/calculate\(refreshed\)/);
  assert.doesNotMatch(src,/stopIds:data\.stops\.map/);
 });

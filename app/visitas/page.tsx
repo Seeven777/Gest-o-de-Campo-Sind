@@ -6,7 +6,7 @@ import {StudioPageBanner} from '@/components/studio-page-banner';
 import {Navigation,Camera,ClipboardCheck,Clock3} from 'lucide-react';
 
 type Route={id:string;campaign_name:string;route_date:string;stops:number;status:string};
-type Visit={id:string;legal_name:string;agent_name:string;result:string;review_status:string;checkin_at:string|null;checkout_at:string|null};
+type Visit={id:string;worker_count:number|null;legal_name:string;agent_name:string;result:string;review_status:string;checkin_at:string|null;checkout_at:string|null};
 const resultLabels:Record<string,string>={
  located:'Localizada',closed:'Fechada',moved:'Mudou de endereço',not_found:'Não encontrada',
  out_of_scope:'Fora do setor pet',not_completed:'Não concluída',pending:'Em andamento'};
@@ -67,20 +67,20 @@ export default function Visitas(){
     <div className="panel-title"><div><small>ACOMPANHAMENTO</small><h2>Meu histórico de visitas</h2></div><button className="button secondary" type="button" aria-expanded={showHistory} onClick={()=>setShowHistory(x=>!x)}>{showHistory?"Ocultar histórico":"Ver histórico"} ({visits.length})</button></div>
     {showHistory&&<>
     <p className="muted">A central analisa suas respostas. Uma visita enviada pode continuar aguardando validação.</p>
-    <div className="tablewrap"><table><thead><tr><th>Empresa</th><th>Chegada</th><th>Resultado</th><th>Situação</th></tr></thead><tbody>
+    <div className="tablewrap"><table><thead><tr><th>Empresa</th><th>Chegada</th><th>Resultado</th><th>Trabalhadores</th><th>Situação</th></tr></thead><tbody>
      {visits.map(x=><tr key={x.id}><td><strong>{x.legal_name}</strong></td><td>{x.checkin_at?formatDate(x.checkin_at):'—'}</td>
       <td>{x.checkout_at?(resultLabels[x.result]||x.result):'Em andamento'}</td>
-      <td>{x.checkout_at?(reviewLabels[x.review_status]||x.review_status):'Formulário pendente'}</td></tr>)}
-     {!visits.length&&<tr><td colSpan={4}>Você ainda não possui visitas registradas.</td></tr>}
+      <td>{x.worker_count??'—'}</td><td>{x.checkout_at?(reviewLabels[x.review_status]||x.review_status):'Formulário pendente'}</td></tr>)}
+     {!visits.length&&<tr><td colSpan={5}>Você ainda não possui visitas registradas.</td></tr>}
     </tbody></table></div></>}
    </section>
   </>:
   <section className="panel">
    <div className="panel-title"><div><small>HISTÓRICO OPERACIONAL</small><h2>Visitas da equipe</h2></div><ClipboardCheck size={22}/></div>
    <p className="muted">Novas visitas são registradas pela Jornada Guiada. Para aprovar fotografias e observações, acesse <Link href="/validacoes" className="link-inline">Central de validação</Link>.</p>
-   <div className="tablewrap"><table><thead><tr><th>Empresa</th><th>Agente</th><th>Resultado</th><th>Revisão</th></tr></thead><tbody>
-    {visits.map(x=><tr key={x.id}><td>{x.legal_name}</td><td>{x.agent_name}</td><td>{resultLabels[x.result]||x.result}</td><td>{reviewLabels[x.review_status]||x.review_status}</td></tr>)}
-    {!visits.length&&<tr><td colSpan={4}>Nenhum registro ainda.</td></tr>}
+   <div className="tablewrap"><table><thead><tr><th>Empresa</th><th>Agente</th><th>Resultado</th><th>Trabalhadores</th><th>Revisão</th></tr></thead><tbody>
+    {visits.map(x=><tr key={x.id}><td>{x.legal_name}</td><td>{x.agent_name}</td><td>{resultLabels[x.result]||x.result}</td><td>{x.worker_count??'—'}</td><td>{reviewLabels[x.review_status]||x.review_status}</td></tr>)}
+    {!visits.length&&<tr><td colSpan={5}>Nenhum registro ainda.</td></tr>}
    </tbody></table></div>
   </section>}
  </Portal>

@@ -6,7 +6,7 @@ import {Building2,CheckCircle2,MapPin,Search,Layers,CalendarDays,ChevronLeft,Che
 import './territorio.css';
 type Metric='total'|'pending'|'review'|'validated'|'invalid'|'registered';
 type Row={city:string;ibge_code:string|null;total:number;pending:number;review:number;validated:number;invalid:number;registered:number|null};
-type Company={id:string;cnpj:string;legal_name:string;trade_name:string|null;field_status:string;registered:boolean|null};
+type Company={id:string;cnpj:string|null;legal_name:string;trade_name:string|null;field_status:string;registered:boolean|null};
 type Shape={type:'FeatureCollection';features:{type:'Feature';properties:{id:string;name:string};geometry:unknown}[]};
 type MapInstance={remove:()=>void;fitBounds:(bounds:unknown,opts?:unknown)=>void};
 type Layer={addTo:(map:MapInstance)=>Layer;getBounds:()=>unknown;on:(event:string,listener:()=>void)=>void;bindTooltip:(text:string)=>Layer};
@@ -145,7 +145,7 @@ export default function Territorio(){
       {companiesError&&<p className="error">{companiesError}</p>}
       <div className="territory-company-list">{companies.map(company=><div key={company.id} className="territory-company">
        <strong>{company.trade_name||company.legal_name}</strong>
-       <span>{company.cnpj}</span>
+       <span>{company.cnpj||'CNPJ pendente'}</span>
        <small>{company.registered===null?'Conferência sindical indisponível':company.registered?<><CheckCircle2 size={13}/> Cadastro confirmado</>:statusLabels[company.field_status]||company.field_status}</small>
       </div>)}
       {!companies.length&&<p className="territory-muted">{companiesLoading?'Consultando empresas...':'Nenhuma empresa nessa cidade para o período selecionado.'}</p>}

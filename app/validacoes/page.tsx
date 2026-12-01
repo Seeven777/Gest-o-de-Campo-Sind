@@ -4,7 +4,7 @@ import {Portal} from '@/components/portal';
 import {StudioPageBanner} from '@/components/studio-page-banner';
 import {CentralBreakRequests} from '@/components/central-break-requests';
 import {ClipboardCheck,Camera,Check,RotateCcw,XCircle,ShieldCheck} from 'lucide-react';
-type Row={id:string;legal_name:string;cnpj:string;city:string;agent_name:string;result:string;notes:string|null;review_status:string;operating_status:string|null;signage_status:string|null;regularity_note:string|null;address_match:string|null;pet_activity_match:string|null;accuracy_m:number|null;distance_m:number|null;evidence_id:string|null};
+type Row={id:string;legal_name:string;cnpj:string|null;city:string;agent_name:string;result:string;notes:string|null;review_status:string;operating_status:string|null;signage_status:string|null;regularity_note:string|null;address_match:string|null;pet_activity_match:string|null;worker_count:number|null;accuracy_m:number|null;distance_m:number|null;evidence_id:string|null};
 const operating:Record<string,string>={operating:'Funcionando',closed:'Fechada',moved:'Mudou de endereço',unknown:'Não confirmado'};
 const regularity:Record<string,string>={none_observed:'Nenhuma situação preocupante aparente',attention:'Situação que exige atenção',not_evaluated:'Não foi possível avaliar'};
 export default function Validacoes(){
@@ -38,6 +38,7 @@ export default function Validacoes(){
    </a><p className="muted" style={{fontSize:13}}>Clique na imagem para ampliar. O arquivo não permanecerá após a decisão.</p></div>
    :<div style={{padding:15,background:'#fff8eb',borderRadius:10,color:'#8b632f'}}><Camera size={19} style={{verticalAlign:'middle'}}/> Sem fotografia disponível (visita antiga ou prazo de retenção encerrado).</div>}
   <div className="ops-review-priority"><strong>Funcionamento</strong><span>{operating[x.operating_status||'']||x.result||'Não informado'}</span></div>
+  <div className="ops-review-priority"><strong>Trabalhadores no local</strong><span>{x.worker_count??'Não informado'}</span></div>
   <details className="ops-review-details"><summary>Ver respostas completas e conferências</summary>
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:11}}>
    <div><small className="muted">Funcionamento</small><div style={{fontSize:17,fontWeight:700}}>{operating[x.operating_status||'']||x.result||'Não informado'}</div></div>
@@ -46,7 +47,7 @@ export default function Validacoes(){
    <div><small className="muted">Atividade ligada ao setor pet?</small><div style={{fontSize:17,fontWeight:700}}>{x.pet_activity_match==='yes'?'Sim':x.pet_activity_match==='no'?'Não':x.pet_activity_match==='unknown'?'Não foi possível verificar':'Não informado'}</div></div>
    <div><small className="muted">Condições observadas</small><div style={{fontSize:17,fontWeight:700}}>{regularity[x.regularity_note||'']||'Não informadas'}</div></div>
   </div>
-  <p className="muted">CNPJ: {x.cnpj}</p>
+  <p className="muted">CNPJ: {x.cnpj||'Pendente de identificação pela central'}</p>
   </details>
   {x.notes&&<div><strong>Observações do agente</strong><p style={{fontSize:16,marginTop:8,whiteSpace:'pre-wrap'}}>{x.notes}</p></div>}
   {x.distance_m!==null?<div style={{fontSize:15,color:x.distance_m>500?'#a25320':'#315e4b'}}>
