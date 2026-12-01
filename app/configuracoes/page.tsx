@@ -46,7 +46,7 @@ export default function Configuracoes(){
       <span style={{fontSize:13,fontWeight:750,flex:1}}>{check.label}</span>
       <span style={{fontSize:12,color:check.ready?'#278451':'#a45c23',fontWeight:800}}>{check.ready?'Pronto':'Pendente'}</span>
      </div>)}
-     {!checks&&!diagnosticError&&<p className="muted" role="status">Consultando a estrutura do banco...</p>}
+     {!checks&&!diagnosticError&&<p className="muted" role="status">Consultando banco e configurações operacionais...</p>}
      {diagnosticError&&<p className="error" role="alert">Não foi possível consultar o diagnóstico. Atualize a página para verificar o Neon.</p>}
     </div>
     {checks?.some(c=>!c.ready)&&<p style={{fontSize:13,color:'#82603d',marginTop:13,lineHeight:1.55}} role="alert">
@@ -54,7 +54,7 @@ export default function Configuracoes(){
       ?'A produção está sem a estrutura necessária. Cadastro e RH permanecem indisponíveis. Homologue primeiro no Preview; depois obtenha autorização, prepare backup de produção e aplique as migrações 008 e 009 em ordem, validando o resultado antes de liberar essas funções.'
       :'Este ambiente ainda não está preparado. Após backup da branch de testes correta e autorização, aplique as migrações 008 e 009 em ordem e confira novamente. Não utilize a branch principal para homologação.'}
     </p>}
-    {checks?.length===2&&checks.every(c=>c.ready)&&<p role="status" style={{fontSize:13,color:'#246d48',marginTop:13,lineHeight:1.55}}>
+    {Boolean(checks?.length)&&checks?.every(c=>c.ready)&&<p role="status" style={{fontSize:13,color:'#246d48',marginTop:13,lineHeight:1.55}}>
      Estrutura do banco compatível. Os acessos e os fluxos de Cadastro e RH ainda precisam de homologação funcional com usuários autorizados.
     </p>}
     <Link href="/equipes" className="link-inline"><Users size={16}/> Gerenciar usuários e permissões <ArrowRight size={15}/></Link>

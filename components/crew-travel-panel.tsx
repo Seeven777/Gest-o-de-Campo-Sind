@@ -3,9 +3,9 @@ import {useState} from 'react';
 import {Building2,ChevronDown,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Navigation} from 'lucide-react';
 
 type Props={
- stopId:string;index:number;total:number;completed:number;name:string;distanceLabel:string;distanceKind:string;
+ stopId:string;index:number;total:number;completed:number;name:string;address?:string;addressOnly?:boolean;distanceLabel:string;distanceKind:string;
  wazeUrl:string|null;driving:boolean;busy:boolean;gpsUnavailable:boolean;
- gpsMessage:string;navigationError:boolean;error:string;
+ gpsMessage:string;navigationError:boolean;error:string;directionVisible?:boolean;roadVisible?:boolean;
  onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
  onBlockedWaze:()=>void;onWazeOpen:()=>void;
 };
@@ -22,8 +22,8 @@ export function CrewTravelPanel(p:Props){
    </div>
    <div className="crew-sheet-heading">
     <div className="crew-sheet-company">
-     <span className="crew-sheet-eyebrow"><span className="crew-status-dot" aria-hidden="true"/> PARADA {p.index} DE {p.total}</span>
-     <strong title={p.name}>{p.name}</strong>
+     <span className="crew-sheet-eyebrow"><span className="crew-status-dot" aria-hidden="true"/> Parada {p.index} de {p.total}</span>
+     <strong title={p.name}>{p.name}</strong>{p.address&&<span className="horizon-stop-address">{p.address}</span>}
     </div>
     <div className="crew-sheet-distance">
      <strong>{p.distanceLabel}</strong><span>{p.distanceKind}</span>
@@ -33,21 +33,22 @@ export function CrewTravelPanel(p:Props){
     {p.gpsUnavailable?
      <button type="button" className="crew-arrived crew-recover" disabled={p.busy||p.driving}
       title={p.driving?'Pare o veículo em segurança antes de usar.':undefined} onClick={p.onGpsFix}>
-      <LocateFixed size={21}/>{p.busy?'LOCALIZANDO...':'AJUSTAR GPS'}
+      <LocateFixed size={21}/>{p.busy?'Localizando…':'Ajustar GPS'}
      </button>:
      <button type="button" className="crew-arrived" disabled={p.busy||p.driving}
       title={p.driving?'Pare o veículo em segurança antes de registrar a chegada.':'Confirmar chegada com veículo parado'}
-      onClick={p.onArrive}><MapPin size={22}/> CHEGUEI!</button>}
+      onClick={p.onArrive}><MapPin size={22}/> Cheguei ao local</button>}
     {p.wazeUrl&&<a className={'crew-waze-link crew-sheet-waze'+(p.driving?' is-driving':'')}
      href={p.wazeUrl} target="_blank" rel="noopener noreferrer" tabIndex={p.driving?-1:0}
      aria-disabled={p.driving} title="Abrir o Waze com o veículo parado, para orientação por voz" aria-label="Abrir a próxima empresa no Waze"
      onClick={e=>{if(p.driving){e.preventDefault();p.onBlockedWaze()}else p.onWazeOpen()}}>
-     <Navigation size={19} aria-hidden="true"/><span>WAZE</span>
+     <Navigation size={19} aria-hidden="true"/><span>Waze</span>
      <ExternalLink size={14} aria-hidden="true"/></a>}
    </div>
    {p.gpsUnavailable&&<p className="crew-sheet-alert" role="status">
     {p.gpsMessage||'Sinal GPS indisponível'}. Aguarde o sinal com o veículo parado.</p>}
-   {p.navigationError&&<p className="crew-sheet-note">Confira o endereço antes de seguir. O trajeto viário está indisponível.</p>}
+   {(p.directionVisible||p.roadVisible)&&<div className="horizon-map-legend" role="status"><span className={p.roadVisible?'road':'direction'} aria-hidden="true"/>{p.roadVisible?'Percurso viário calculado':'Direção aproximada · linha reta'}</div>}
+   {p.navigationError&&<p className="crew-sheet-note">{p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Confira o endereço no Waze. A linha tracejada indica apenas a direção, não as ruas a seguir.'}</p>}
    {p.error&&!p.gpsUnavailable&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa encontrada</button>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}

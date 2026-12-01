@@ -32,7 +32,7 @@ export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
  if(user.role==='agent'&&route.status==='completed')
   return NextResponse.json({error:'Percurso concluído. Acesse suas rotas disponíveis.',completed:true},
    {status:410,headers:{'Cache-Control':'no-store'}});
- const stops=await db().query(`select s.id,s.position_order,s.status,e.id as establishment_id,e.cnpj,e.legal_name,e.trade_name,e.street,e.street_number,e.district,e.city,e.state,e.postal_code from route_stops s join establishments e on e.id=s.establishment_id where s.route_id=$1 order by s.position_order`,[id]);
+ const stops=await db().query(`select s.id,s.position_order,s.status,e.id as establishment_id,e.cnpj,e.legal_name,e.trade_name,e.street,e.street_number,e.district,e.city,e.state,e.postal_code,ST_Y(e.position::geometry) as lat,ST_X(e.position::geometry) as lon,exists(select 1 from visits v where v.stop_id=s.id and v.checkout_at is not null) as completed from route_stops s join establishments e on e.id=s.establishment_id where s.route_id=$1 order by s.position_order`,[id]);
  return NextResponse.json({route,stops},{headers:{'Cache-Control':'no-store'}});
 }
 

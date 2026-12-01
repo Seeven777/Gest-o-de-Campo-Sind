@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {directionMapPoints,roadMapPoints,validMapPosition} from '@/lib/field-map-direction';
 export type FieldPoint={id:string;lat:number;lon:number};
 export type FieldPlan={order:string[];points:FieldPoint[];geometry:{type:'LineString';coordinates:[number,number][]};route_warning?:string;partial?:boolean;missing?:{id:string;name:string;address:string}[];distance_m?:number|null;duration_s?:number|null};
 export type CurrentPosition={lat:number;lon:number;accuracy:number;heading?:number|null;speed?:number|null;timestamp?:number};
@@ -7,7 +8,7 @@ export type RouteStep={instruction:string;type:number;distance_m:number;duration
 export type ActiveLeg={geometry:{type:'LineString';coordinates:[number,number][]};steps:RouteStep[];distance_m:number;duration_s:number;estimated:true};
 type LMap={remove:()=>void;fitBounds:(b:unknown,o?:unknown)=>void;setView:(c:number[],zoom:number,o?:unknown)=>void;invalidateSize:()=>void;
  panTo:(c:number[],o?:unknown)=>void;panBy:(offset:number[],o?:unknown)=>void;on:(ev:string,fn:()=>void)=>void;off:(ev:string,fn:()=>void)=>void;zoomIn:()=>void;zoomOut:()=>void};
-type Layer={addTo:(m:unknown)=>Layer;bindTooltip:(text:string)=>Layer;setLatLng:(v:number[])=>void;setIcon:(icon:unknown)=>void;remove:()=>void;setRadius?:(radius:number)=>void};
+type Layer={addTo:(m:unknown)=>Layer;bindTooltip:(text:string)=>Layer;setLatLng:(v:number[])=>void;setLatLngs?:(v:number[][])=>void;setIcon:(icon:unknown)=>void;remove:()=>void;setRadius?:(radius:number)=>void};
 type LApi={map:(e:HTMLElement,o:unknown)=>LMap;tileLayer:(v:string,o:unknown)=>Layer;marker:(v:number[],o:unknown)=>Layer;divIcon:(o:unknown)=>unknown;polyline:(v:number[][],o:unknown)=>Layer;circle:(v:number[],o:unknown)=>Layer;latLngBounds:(v:number[][])=>unknown};
 let loading:Promise<LApi>|null=null;
 function leaflet(){
@@ -30,7 +31,7 @@ function leaflet(){
 type Props={
  plan:FieldPlan;targetId?:string;current?:CurrentPosition|null;follow?:boolean;
  compact?:boolean;kind?:'stop'|'agent';immersive?:boolean;recenterToken?:number;fitToken?:number;zoomCommand?:{id:number;delta:1|-1};
- completedIds?:string[];activeLeg?:ActiveLeg|null;onManualPan?:()=>void;
+ completedIds?:string[];activeLeg?:ActiveLeg|null;showDirection?:boolean;onManualPan?:()=>void;
 };
 const validPoints=(pts:[number,number][]|undefined)=>pts?.filter(c=>Array.isArray(c)&&Number.isFinite(c[0])&&Number.isFinite(c[1])).map(([lon,lat])=>[lat,lon])||[];
 function markerIcon(L:LApi,label:string,state:'done'|'active'|'next'|'agent'){
@@ -40,10 +41,10 @@ const gpsIcon=(L:LApi,heading:number|null|undefined)=>L.divIcon({
  className:'field-position-dot',html:'<span class="field-position-arrow" style="transform:rotate('+((heading??0)+0)+'deg)"></span>',
  iconSize:[38,38],iconAnchor:[19,19]
 });
-export function FieldNavigationMap({plan,targetId,current,follow=true,compact=false,kind='stop',immersive=false,recenterToken=0,fitToken=0,zoomCommand,completedIds=[],activeLeg,onManualPan}:Props){
+export function FieldNavigationMap({plan,targetId,current,follow=true,compact=false,kind='stop',immersive=false,recenterToken=0,fitToken=0,zoomCommand,completedIds=[],activeLeg,showDirection=false,onManualPan}:Props){
  const element=useRef<HTMLDivElement|null>(null),map=useRef<LMap|null>(null),gpsMarker=useRef<Layer|null>(null),gpsAccuracy=useRef<Layer|null>(null),
   leafletApi=useRef<LApi|null>(null),markers=useRef(new Map<string,Layer>()),legLayer=useRef<Layer|null>(null),legOutline=useRef<Layer|null>(null),
-  lastCenter=useRef(0),callback=useRef(onManualPan);
+  directionLayer=useRef<Layer|null>(null),directionOutline=useRef<Layer|null>(null),lastCenter=useRef(0),callback=useRef(onManualPan);
  useEffect(()=>{callback.current=onManualPan},[onManualPan]);
  const [error,setError]=useState(''),[ready,setReady]=useState(false);
  const completedKey=completedIds.join(',');
@@ -54,8 +55,8 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   if(pts.length>1){
    const mobile=window.innerWidth<=800;
    const viewport=element.current?.clientHeight||window.innerHeight;
-   const top=mobile?Math.min(172,viewport*.24):120;
-   const bottom=mobile?Math.min(290,viewport*.4):220;
+   const top=compact?20:mobile?Math.min(172,viewport*.24):120;
+   const bottom=compact?20:mobile?Math.min(290,viewport*.4):220;
    instance.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[25,top],paddingBottomRight:[25,bottom],maxZoom:16,animate:true});
   }else if(pts.length===1)instance.setView(pts[0],15);
  };
@@ -72,7 +73,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
     markers.current.set(p.id,L.marker([p.lat,p.lon],{icon:markerIcon(L,String(i+1),kind==='agent'?'agent':'next')}).addTo(instance).bindTooltip((kind==='agent'?'Agente ':'Parada ')+(i+1)));
    }
    const route=validPoints(plan.geometry?.coordinates);
-   if(route.length>=2)L.polyline(route,{color:'#385d4e',weight:5,opacity:.37,dashArray:'9 12'}).addTo(instance);
+   if(route.length>=2)L.polyline(route,{color:immersive?'#ff9a4d':'#385d4e',weight:5,opacity:immersive?.7:.37,dashArray:'9 12'}).addTo(instance);
    const panListener=()=>callback.current?.();
    instance.on('dragstart',panListener);
    let observer:ResizeObserver|undefined;
@@ -81,10 +82,11 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
     observer.observe(element.current);
    }
    const all=plan.points.map(p=>[p.lat,p.lon]);
+   if(!all.length&&!route.length){const initial=pos.current;instance.setView(initial?[initial.lat,initial.lon]:[-23.55,-46.63],initial?15:7);}
    window.requestAnimationFrame(()=>{if(!disposed){instance.invalidateSize();makeBounds(all.length?all:route,instance,L);setReady(true)}});
    return ()=>{instance.off('dragstart',panListener);observer?.disconnect()};
   }).then(cleanup=>{if(disposed)cleanup?.();else cleanupRef.current=cleanup||null}).catch(e=>{if(!disposed)setError(e instanceof Error?e.message:'Falha no mapa')});
-  return()=>{disposed=true;cleanupRef.current?.();cleanupRef.current=null;map.current?.remove();map.current=null;lastCenter.current=0;gpsMarker.current=null;gpsAccuracy.current=null;legLayer.current=null;legOutline.current=null;markers.current.clear();leafletApi.current=null};
+  return()=>{disposed=true;cleanupRef.current?.();cleanupRef.current=null;map.current?.remove();map.current=null;lastCenter.current=0;gpsMarker.current=null;gpsAccuracy.current=null;legLayer.current=null;legOutline.current=null;directionLayer.current=null;directionOutline.current=null;markers.current.clear();leafletApi.current=null};
  // A montagem do mapa depende da rota, mas não deve reiniciar a cada ping, alteração de etapa ou check-in.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[plan,kind,immersive]);
@@ -102,15 +104,27 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
  useEffect(()=>{
   if(!ready||!map.current||!leafletApi.current)return;
   legLayer.current?.remove();legLayer.current=null;legOutline.current?.remove();legOutline.current=null;
-  const pts=validPoints(activeLeg?.geometry?.coordinates);
+  const pts=roadMapPoints(activeLeg?.geometry?.coordinates);
   if(pts.length>=2){
    const L=leafletApi.current,instance=map.current;
-   legOutline.current=L.polyline(pts,{color:'#fff',weight:11,opacity:.98}).addTo(instance);
-   legLayer.current=L.polyline(pts,{color:'#f26a21',weight:7,opacity:1}).addTo(instance);
+   legOutline.current=L.polyline(pts,{color:immersive?'#202020':'#fff',weight:11,opacity:.98}).addTo(instance);
+   legLayer.current=L.polyline(pts,{color:'#ff7600',weight:7,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(instance);
   }
- },[ready,activeLeg]);
+ },[ready,activeLeg,immersive,plan]);
+ const roadAvailable=useMemo(()=>roadMapPoints(activeLeg?.geometry?.coordinates).length>=2,[activeLeg]);
+ const direction=useMemo(()=>directionMapPoints(current,target,showDirection&&kind==='stop',roadAvailable),[current,target,showDirection,kind,roadAvailable]);
  useEffect(()=>{
-  if(!ready||!map.current||!leafletApi.current||!current)return;
+  if(!ready||!map.current||!leafletApi.current)return;
+  if(direction.length<2){directionLayer.current?.remove();directionOutline.current?.remove();directionLayer.current=null;directionOutline.current=null;return;}
+  const L=leafletApi.current,instance=map.current;
+  // Updating the existing layers on GPS pings avoids flicker and map remounts.
+  if(directionLayer.current&&directionOutline.current){directionLayer.current.setLatLngs?.(direction);directionOutline.current.setLatLngs?.(direction);return;}
+  directionOutline.current=L.polyline(direction,{color:immersive?'#151515':'#fff',weight:9,opacity:.85,dashArray:'10 12',lineCap:'round',interactive:false}).addTo(instance);
+  directionLayer.current=L.polyline(direction,{color:'#ff7600',weight:5,opacity:1,dashArray:'10 12',lineCap:'round',interactive:false}).addTo(instance);
+ },[ready,direction,immersive,plan]);
+ useEffect(()=>{
+  if(!ready||!map.current||!leafletApi.current)return;
+  if(!validMapPosition(current)){gpsMarker.current?.remove();gpsAccuracy.current?.remove();gpsMarker.current=null;gpsAccuracy.current=null;return;}
   const L=leafletApi.current,instance=map.current,latlng=[current.lat,current.lon];
   if(!gpsMarker.current)gpsMarker.current=L.marker(latlng,{icon:gpsIcon(L,current.heading)}).addTo(instance);
   else{gpsMarker.current.setLatLng(latlng);gpsMarker.current.setIcon(gpsIcon(L,current.heading))}

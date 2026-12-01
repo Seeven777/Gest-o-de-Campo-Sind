@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/modo-roteirizador-auditoria-ux]
+    branches: [main, fix/modo-roteirizador-auditoria-ux, feat/campo-ux-v2-20261201]
 permissions:
   contents: read
 jobs:

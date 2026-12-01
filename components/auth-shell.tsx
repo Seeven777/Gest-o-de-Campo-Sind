@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import {BrandMark} from '@/components/brand-mark';
 
 type AuthShellProps={
  eyebrow:string;
@@ -20,6 +21,7 @@ export function AuthShell({
   <section className="auth-panel" aria-labelledby="auth-title">
    <div className="auth-panel-inner">
     <div className="auth-main">
+     <div className="mobility-auth-brand"><BrandMark size={43}/><span><strong>Campo & Território</strong><small>SindPetshop-SP</small></span></div>
      <header className="auth-intro">
       <span className="auth-section-label">{eyebrow}</span>
       <h1 id="auth-title">{title}</h1>

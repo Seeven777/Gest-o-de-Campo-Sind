@@ -31,9 +31,12 @@ test('API permanece responsável por exigir consentimento no início e encerrar 
  assert.match(api,/where agent_id=\$1 and active=true and route_id=\$2::uuid/);
 });
 
-test('observações opcionais ficam somente no fim, mantendo registro enviado',()=>{
+test('observações opcionais ficam após as perguntas no formulário unificado, mantendo registro enviado',()=>{
  const field=source('app/campo/[id]/page.tsx');
- assert.match(field,/finalQuestion&&<div className="crew-observation-field">/);
+ assert.match(field,/shownQuestions\.map\(q=>/);
+ assert.match(field,/<div className="crew-observation-field">/);
+ assert.ok(field.indexOf('shownQuestions.map(q=>')<field.indexOf('<label className="crew-observation-label" htmlFor="crew-notes">'));
+ assert.match(field,/disabled=\{busy\|\|shownQuestions.some\(q=>!answers\[q.key\]\)\|\|parseWorkerAnswer\(workers\)===undefined\}/);
  assert.match(field,/maxLength=\{2000\} value=\{notes\}/);
  assert.match(field,/onChange=\{e=>setNotes\(e.target.value\)\}/);
  assert.match(field,/notes,?\b/);

@@ -4,10 +4,12 @@ import Link from 'next/link';
 import {useParams,useRouter} from 'next/navigation';
 import {Portal} from '@/components/portal';
 import {parseWorkerAnswer} from '@/lib/field-discovery';
+import {hasUsableAddress,hasCoordinates,addressOnlyPlan} from '@/lib/horizon-field';
 import {FieldCompanyDialog} from '@/components/field-company-dialog';
 import {FieldNavigationMap,type ActiveLeg,type CurrentPosition,type FieldPlan} from '@/components/field-navigation-map';
 import {ArrowLeft,ArrowRight,Camera,CheckCircle2,LocateFixed,MapPin,Navigation,Route as RouteIcon,X,ExternalLink,RotateCcw,CornerUpLeft,CornerUpRight,MoveUp} from 'lucide-react';
 import {CrewTravelPanel} from '@/components/crew-travel-panel';
+import {directionMapPoints,roadMapPoints} from '@/lib/field-map-direction';
 import {isRecentNavigationHandoff} from '@/lib/field-navigation-handoff';
 import {fieldRouteFingerprint,canReuseFieldPlanCache} from '@/lib/field-route-cache';
 import '../jornada.css';
@@ -200,10 +202,10 @@ function CampoGuiadoSession({id}:{id:string}){
  const [breakRequest,setBreakRequest]=useState<{id:string;status:string;reason_label:string;note:string|null;created_at:string;expense_hint:boolean}|null>(null);
  const [recentBreaks,setRecentBreaks]=useState<{id:string;reason_label:string;created_at:string}[]>([]);
  const breakRequestIdRef=useRef<string|null>(null);
- const [questionIndex,setQuestionIndex]=useState(0),[answers,setAnswers]=useState<Answers>(blankAnswers),[notes,setNotes]=useState('');
+ const [answers,setAnswers]=useState<Answers>(blankAnswers),[notes,setNotes]=useState('');
  const [workers,setWorkers]=useState(''),[companyOpen,setCompanyOpen]=useState(false);
  const [arrivalPhase,setArrivalPhase]=useState<ArrivalPhase>(null);
- const [leg,setLeg]=useState<ActiveLeg|null>(null),[legBusy,setLegBusy]=useState(false),[legError,setLegError]=useState('');
+ const [legResult,setLeg]=useState<{key:string;route:ActiveLeg}|null>(null),[legBusy,setLegBusy]=useState(false),[legError,setLegError]=useState('');
  const [rerouteToken,setRerouteToken]=useState(0);
  const sentAt=useRef(0),positionRef=useRef<CurrentPosition|null>(null),positionUpdatedAt=useRef(0);
  const wazeHandoffAt=useRef(0);
@@ -251,9 +253,7 @@ function CampoGuiadoSession({id}:{id:string}){
  const target=plan?.points.find(p=>p.id===current?.id);
  const distance=straightDistance(position,target);
  // Destino é sempre a PRÓXIMA empresa, nunca o ponto GPS do motorista.
- const destination=current?.lat!=null&&current.lon!=null&&
-  Number.isFinite(current.lat)&&Math.abs(current.lat)<=90&&Number.isFinite(current.lon)&&Math.abs(current.lon)<=180
-  ?current.lat+','+current.lon:null;
+ const destination=target?target.lat+','+target.lon:current&&hasCoordinates(current)?Number(current.lat)+','+Number(current.lon):null;
  const address=[current?.street,current?.street_number,current?.city,current?.state].filter(Boolean).join(', ');
  const wazeLink=current?(destination
   ?'https://waze.com/ul?ll='+encodeURIComponent(destination)+'&navigate=yes&utm_source=sindpetshop-sp'
@@ -261,9 +261,10 @@ function CampoGuiadoSession({id}:{id:string}){
  // A leitura do GPS pode indicar movimento; nunca incentivamos interação nesse estado.
  const driving=!!position&&position.speed!=null&&position.speed>1.8&&position.accuracy<=100&&
   signalTick>0&&signalTick-(position.timestamp||0)<20000;
- const nextQuestion=shownQuestions[Math.min(questionIndex,shownQuestions.length-1)];
- const finalQuestion=questionIndex>=shownQuestions.length;
  const totalQuestions=shownQuestions.length+1;
+ const answeredCount=shownQuestions.filter(q=>!!answers[q.key]).length+(parseWorkerAnswer(workers)!==undefined?1:0);
+ const missingLocations=ordered.filter(s=>!s.checkout_at&&!hasCoordinates(s));
+ const canUseAddressMode=!!current&&ordered.filter(s=>!s.checkout_at).every(s=>hasCoordinates(s)||hasUsableAddress(s));
  const gpsStale=started&&!!position&&signalTick>0&&signalTick-lastGpsAt>90000;
  const gpsNeedsRecovery=started&&(gpsIssue||gpsStale);
  const gpsLowAccuracy=started&&(!position||position.accuracy>500||gpsNeedsRecovery);
@@ -271,6 +272,8 @@ function CampoGuiadoSession({id}:{id:string}){
  const remaining=ordered.length-complete;
  const currentStopId=current?.id;
  const havePosition=!!position;
+ const legKey=JSON.stringify([id,currentStopId,target?.lat,target?.lon,rerouteToken]);
+ const leg=started&&havePosition&&legResult?.key===legKey?legResult.route:null;
  useEffect(()=>{
   if(!started||!currentStopId||!target||!havePosition){setLeg(null);setLegBusy(false);return}
   const p=positionRef.current;
@@ -286,7 +289,7 @@ function CampoGuiadoSession({id}:{id:string}){
      signal:ctrl.signal,cache:'no-store'});
     const route=await apiResponse<ActiveLeg & {error?:string}>(r);
     if(!r.ok)throw Error(route.error||'Não foi possível obter as orientações.');
-    if(alive)setLeg(route);
+    if(alive)setLeg({key:legKey,route});
    }catch(e){
     if(alive&&!ctrl.signal.aborted)setLegError(e instanceof Error?e.message:'Orientações indisponíveis.');
    }finally{if(alive)setLegBusy(false)}
@@ -434,6 +437,7 @@ function CampoGuiadoSession({id}:{id:string}){
  },[started,id]);
  async function arrive(){
   if(!current||busy||visitMutation.current)return;
+  if(driving){setError('Pare o veículo antes de confirmar a chegada.');return;}
   visitMutation.current=true;
   const stopId=current.id;
   setArrivalDialog(false);setBusy(true);setArrivalPhase('locating');setError('');setNotice('');
@@ -484,7 +488,7 @@ function CampoGuiadoSession({id}:{id:string}){
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
     stop.id===stopId?{...stop,checkout_at:new Date().toISOString(),review_status:'pending'}:stop
    )}:previous);
-   setQuestionIndex(0);setAnswers(blankAnswers());setNotes('');setWorkers('');
+   setAnswers(blankAnswers());setNotes('');setWorkers('');
    setSentName(current.trade_name||current.legal_name);setSentScreen(true);
    setFollow(true);setRecenterToken(n=>n+1);
    if(result.route_completed===true){
@@ -500,6 +504,15 @@ function CampoGuiadoSession({id}:{id:string}){
   if(busy)return;
   if(!plan){const planned=await calculate();if(!planned)return;}
   if(!started)await begin();
+ }
+ async function startByAddress(){
+  if(busy||driving||!data||!canUseAddressMode)return;
+  if(!window.confirm('Confirme os endereços antes de seguir. Neste modo, use o Waze pelo endereço; não há trajeto interno nem previsão para paradas sem coordenadas.'))return;
+  const fallback=addressOnlyPlan(data.stops);
+  setPlan(fallback);setLeg(null);setLegError('');
+  try{sessionStorage.setItem(cacheKey,JSON.stringify({expires:Date.now()+8*3600000,fingerprint:fieldRouteFingerprint(data.route.route_date,data.stops),plan:fallback}))}catch{}
+  if(!started)await begin();
+  else setNotice(fallback.route_warning||'Navegação por endereço.');
  }
  async function openBreak(){
   if(driving){setError('Pare o veículo em local seguro antes de registrar uma parada.');return;}
@@ -537,7 +550,7 @@ function CampoGuiadoSession({id}:{id:string}){
    <div className="crew-route-map">
     {plan?<FieldNavigationMap plan={plan} targetId={current?.id} current={position}
       follow={follow} immersive completedIds={ordered.filter(s=>!!s.checkout_at).map(s=>s.id)}
-      recenterToken={recenterToken} activeLeg={leg} onManualPan={()=>setFollow(false)}/>:
+      recenterToken={recenterToken} activeLeg={stage==='travel'?leg:null} showDirection={stage==='travel'} onManualPan={()=>setFollow(false)}/>:
       <div className="crew-map-placeholder" aria-hidden="true"><RouteIcon size={68}/></div>}
    </div>
    <div className="crew-map-wash" aria-hidden="true"/>
@@ -548,7 +561,7 @@ function CampoGuiadoSession({id}:{id:string}){
    </div>
    {stage==='travel'&&!sentScreen&&<div className="crew-instructions" aria-live="off">
     <span className="crew-turn-arrow">{turnIcon}</span>
-    <div key={nextTurn?.instruction||'waiting'} className="crew-turn-details"><strong>{legBusy?'CALCULANDO CAMINHO...':navigationStatus?.offRoute?'CONFIRA SEU TRAJETO':nextTurn?.instruction||'SIGA ATÉ A EMPRESA'}</strong>
+    <div key={nextTurn?.instruction||'waiting'} className="crew-turn-details"><strong>{legBusy?'CALCULANDO CAMINHO...':navigationStatus?.offRoute?'CONFIRA SEU TRAJETO':nextTurn?.instruction||(!target?'NAVEGUE PELO ENDEREÇO':'SIGA ATÉ A EMPRESA')}</strong>
      <small>{navigationStatus?.offRoute?'Pare em local seguro para conferir o caminho.':
       navigationStatus?.distanceToTurn!=null?'Em '+fmtDistance(navigationStatus.distanceToTurn)+', siga a orientação.':
       [current?.street,current?.street_number,current?.city].filter(Boolean).join(', ')||'Acompanhe o mapa até a empresa.'}</small></div>
@@ -569,17 +582,18 @@ function CampoGuiadoSession({id}:{id:string}){
       <p>As respostas seguem para conferência. Aguarde novas rotas da central.</p>
      </div>}
      {!sentScreen&&(stage==='prepare'||stage==='ready')&&<div className="crew-center-message crew-start-card">
-      <RouteIcon size={32}/><strong>{remaining} {remaining===1?'EMPRESA DISPONÍVEL':'EMPRESAS NO PERCURSO'}</strong>
-      <p>{data?.route.campaign_name||'Rota atribuída'} · Siga as orientações do mapa quando iniciar.</p><small className="crew-gps-consent">Ao iniciar, sua localização será compartilhada com a central durante a rota e encerrada ao concluir ou sair.</small>
+      <RouteIcon size={32}/><strong>{missingLocations.length?'Confira os endereços':remaining+' '+(remaining===1?'empresa no percurso':'empresas no percurso')}</strong>
+      <p>{data?.route.campaign_name||'Rota atribuída'}</p>{missingLocations.length>0&&<div className="horizon-address-list"><p>{missingLocations.length} {missingLocations.length===1?'parada sem coordenadas':'paradas sem coordenadas'}. As paradas sem coordenadas não aparecem no mapa.</p>{missingLocations.slice(0,5).map(stop=><div key={stop.id}><strong>{stop.trade_name||stop.legal_name}</strong><small>{[stop.street,stop.street_number,stop.city,stop.state].filter(Boolean).join(', ')||'Endereço incompleto'}</small></div>)}{missingLocations.length>5&&<small>Mais {missingLocations.length-5} paradas pendentes.</small>}{!canUseAddressMode&&<p>Solicite à central a correção dos endereços incompletos.</p>}</div>}<small className="crew-gps-consent">Ao iniciar, sua localização será compartilhada com a central durante a rota e encerrada ao concluir ou sair.</small>
      </div>}
      {stage==='travel'&&!sentScreen&&<CrewTravelPanel key={current?.id||id}
       stopId={current?.id||''} index={activeIndex} total={ordered.length} completed={complete}
-      name={current?.trade_name||current?.legal_name||'Empresa'}
+      name={current?.trade_name||current?.legal_name||'Empresa'} address={address} addressOnly={!target}
       distanceLabel={navigationStatus?.remainingRoadM!=null
        ?fmtDistance(navigationStatus.remainingRoadM):distance!==null?fmtDistance(distance):'—'}
       distanceKind={navigationStatus?.remainingRoadM!=null?'pela rota':'em linha reta'} wazeUrl={wazeLink}
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
-      gpsMessage={gpsAccuracyText} navigationError={!!legError} error={error}
+      gpsMessage={gpsAccuracyText} navigationError={!!legError||!target||(!leg&&!!plan?.route_warning)} error={error}
+      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} directionVisible={directionMapPoints(position,target,true,roadMapPoints(leg?.geometry?.coordinates).length>=2).length===2}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
@@ -598,12 +612,13 @@ function CampoGuiadoSession({id}:{id:string}){
         stage==='done'?<Link href="/agente?finalizada=1" className="crew-primary">VOLTAR À MINHA JORNADA <ArrowRight size={20}/></Link>:
         <button type="button" className="crew-primary" disabled={busy}
          onClick={()=>void startJourney()}>
-         {busy?'PREPARANDO PERCURSO...':started?'RECALCULAR E CONTINUAR':'INICIAR PERCURSO'} <Navigation size={22}/>
+         {busy?'Preparando percurso…':missingLocations.length?'Localizar endereços':started?'Recalcular e continuar':'Iniciar percurso'} <Navigation size={22}/>
         </button>}
+       {!sentScreen&&(stage==='prepare'||stage==='ready')&&missingLocations.length>0&&canUseAddressMode&&<button type="button" className="horizon-address-action" disabled={busy||driving} onClick={()=>void startByAddress()}>Navegar pelo endereço com Waze <ExternalLink size={17}/></button>}
       </footer>}
     </div>}
    {(stage==='photo'||stage==='questions')&&!sentScreen&&<section key={'form-'+stage+'-'+current?.id} className="crew-form-panel crew-animated-form" aria-label="Informações da visita">
-    <div className="crew-form-inner" key={stage==='questions'?'question-'+questionIndex:'photo'}>
+    <div className="crew-form-inner horizon-visit-form" key={stage}>
      {stage==='photo'&&<>
       <div className="crew-photo-preview"><Camera size={65}/><strong>FOTO DA FACHADA</strong>
        <p>Mostre o local e a identificação da empresa, quando visível.</p></div>
@@ -616,26 +631,26 @@ function CampoGuiadoSession({id}:{id:string}){
       {notice&&<p className="crew-inline-info">{notice}</p>}
      </>}
      {stage==='questions'&&<>
-      <div className="crew-question-progress"><span>PERGUNTA {questionIndex+1} DE {totalQuestions}</span><span><CheckCircle2 size={16}/> FOTO RECEBIDA</span></div>
+      <div className="crew-question-progress"><span>{answeredCount} DE {totalQuestions} RESPONDIDAS</span><span><CheckCircle2 size={16}/> FOTO RECEBIDA</span></div>
       <div className="crew-question-meter" role="progressbar" aria-valuemin={0}
-       aria-valuemax={totalQuestions} aria-valuenow={questionIndex+1} aria-label="Progresso das perguntas">
-       <span style={{width:((questionIndex+1)/totalQuestions*100)+'%'}}/>
+       aria-valuemax={totalQuestions} aria-valuenow={answeredCount} aria-label="Progresso das perguntas">
+       <span style={{width:(answeredCount/totalQuestions*100)+'%'}}/>
       </div>
       {current?.review_status==='needs_more'&&current.review_notes&&
        <p className="crew-inline-error">A central solicitou revisão: {current.review_notes}</p>}
-      {!finalQuestion&&<QuestionView question={nextQuestion} value={answers[nextQuestion.key]} onChange={v=>answer(nextQuestion.key,v)}/>}
-      {finalQuestion&&<div className="crew-observation-field crew-worker-field">
+      <h1 className="horizon-visit-title">Registrar visita</h1><p className="horizon-visit-subtitle">{current?.trade_name||current?.legal_name}</p>{shownQuestions.map(q=><section className="horizon-question" key={q.key}><QuestionView question={q} value={answers[q.key]} onChange={v=>answer(q.key,v)}/></section>)}
+      <div className="crew-observation-field crew-worker-field">
        <label htmlFor="crew-workers">Quantos trabalhadores há na empresa?</label>
        <p className="crew-field-help">Informe a quantidade confirmada no local. Não estime se não souber.</p>
-       <input id="crew-workers" type="number" inputMode="numeric" min={0} max={100000} step={1} value={workers==='unknown'?'':workers} disabled={workers==='unknown'} onChange={e=>setWorkers(e.target.value)} placeholder="Ex.: 8"/>
+       <div className="horizon-counter"><button type="button" aria-label="Diminuir quantidade" disabled={workers==='unknown'||!workers||Number(workers)<=0} onClick={()=>setWorkers(String(Math.max(0,(parseWorkerAnswer(workers)??0)-1)))}>−</button><input id="crew-workers" type="number" inputMode="numeric" min={0} max={100000} step={1} value={workers==='unknown'?'':workers} disabled={workers==='unknown'} onChange={e=>setWorkers(e.target.value)} placeholder="Ex.: 8"/><button type="button" aria-label="Aumentar quantidade" disabled={workers==='unknown'||Number(workers)>=100000} onClick={()=>setWorkers(String(Math.min(100000,(parseWorkerAnswer(workers)??0)+1)))}>+</button></div>
        <label className="crew-worker-unknown"><input type="checkbox" checked={workers==='unknown'} onChange={e=>setWorkers(e.target.checked?'unknown':'')}/> Não foi possível confirmar</label>
-      </div>}
-      {finalQuestion&&<div className="crew-observation-field">
+      </div>
+      <div className="crew-observation-field">
        <label className="crew-observation-label" htmlFor="crew-notes">Observações (opcional)</label>
        <textarea id="crew-notes" rows={3} maxLength={2000} value={notes}
         onChange={e=>setNotes(e.target.value)} placeholder="Há algo mais que a central precisa saber?"/>
-      </div>}
-      {finalQuestion&&<div className="crew-last-check">
+      </div>
+      <div className="crew-last-check">
        <label htmlFor="crew-conditions">Condições observadas (opcional)</label>
        <select id="crew-conditions" value={answers.regularity_note||'not_evaluated'}
         onChange={e=>answer('regularity_note',e.target.value)}>
@@ -643,7 +658,7 @@ function CampoGuiadoSession({id}:{id:string}){
         <option value="none_observed">Nada preocupante observado</option>
         <option value="attention">Há situação que exige atenção</option>
        </select>
-      </div>}
+      </div>
       {error&&<p className="crew-inline-error" role="alert">{error}</p>}
       {notice&&<p className="crew-inline-info">{notice}</p>}
      </>}
@@ -655,13 +670,8 @@ function CampoGuiadoSession({id}:{id:string}){
         onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadPhoto(file)}}/>
       </label>:
       <div className="crew-form-navigation">
-       <button type="button" className="crew-back" disabled={busy||questionIndex===0}
-        onClick={()=>setQuestionIndex(i=>Math.max(0,i-1))}><ArrowLeft size={18}/> VOLTAR</button>
-       {finalQuestion?<button type="button" className="crew-primary" disabled={busy||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
-        onClick={()=>void finish()}>
-        {busy?'ENVIANDO...':'ENVIAR VISITA'} <ArrowRight size={18}/></button>:
-        <button type="button" className="crew-primary" disabled={!answers[nextQuestion.key]}
-         onClick={()=>setQuestionIndex(i=>i+1)}>CONTINUAR <ArrowRight size={18}/></button>}
+       <button type="button" className="crew-primary" disabled={busy||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
+        onClick={()=>void finish()}>{busy?'Enviando…':'Concluir visita'} <ArrowRight size={18}/></button>
       </div>}
     </footer>
    </section>}
