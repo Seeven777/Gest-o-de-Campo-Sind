@@ -3,9 +3,9 @@ import {useState} from 'react';
 import {Building2,ChevronDown,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Navigation} from 'lucide-react';
 
 type Props={
- stopId:string;index:number;total:number;completed:number;name:string;address?:string;addressOnly?:boolean;distanceLabel:string;distanceKind:string;
+ stopId:string;index:number;total:number;completed:number;name:string;address?:string;addressOnly?:boolean;distanceLabel:string;distanceKind:string;etaLabel?:string;
  wazeUrl:string|null;driving:boolean;busy:boolean;gpsUnavailable:boolean;
- gpsMessage:string;navigationError:boolean;error:string;directionVisible?:boolean;roadVisible?:boolean;
+ gpsMessage:string;navigationError:boolean;error:string;directionVisible?:boolean;roadVisible?:boolean;routingBusy?:boolean;onRetryRoute?:()=>void;onFitRoute?:()=>void;
  onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
  onBlockedWaze:()=>void;onWazeOpen:()=>void;
 };
@@ -26,7 +26,7 @@ export function CrewTravelPanel(p:Props){
      <strong title={p.name}>{p.name}</strong>{p.address&&<span className="horizon-stop-address">{p.address}</span>}
     </div>
     <div className="crew-sheet-distance">
-     <strong>{p.distanceLabel}</strong><span>{p.distanceKind}</span>
+     <strong>{p.distanceLabel}</strong><span>{p.distanceKind}</span>{p.etaLabel&&<small className="horizon-eta">{p.etaLabel}</small>}
     </div>
    </div>
    <div className="crew-sheet-actions">
@@ -48,7 +48,9 @@ export function CrewTravelPanel(p:Props){
    {p.gpsUnavailable&&<p className="crew-sheet-alert" role="status">
     {p.gpsMessage||'Sinal GPS indisponível'}. Aguarde o sinal com o veículo parado.</p>}
    {(p.directionVisible||p.roadVisible)&&<div className="horizon-map-legend" role="status"><span className={p.roadVisible?'road':'direction'} aria-hidden="true"/>{p.roadVisible?'Percurso viário calculado':'Direção aproximada · linha reta'}</div>}
-   {p.navigationError&&<p className="crew-sheet-note">{p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Confira o endereço no Waze. A linha tracejada indica apenas a direção, não as ruas a seguir.'}</p>}
+   {p.navigationError&&<p className="crew-sheet-note">{p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Não foi possível obter o percurso pelas ruas. Use o Waze com o veículo parado.'}</p>}
+   {p.roadVisible&&p.onFitRoute&&<button className="horizon-route-action" type="button" disabled={p.driving} onClick={p.onFitRoute}><MapPin size={15}/> Ver percurso completo</button>}
+   {p.navigationError&&p.onRetryRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy||p.routingBusy} onClick={p.onRetryRoute}>Tentar recalcular percurso</button>}
    {p.error&&!p.gpsUnavailable&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa encontrada</button>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}

@@ -73,7 +73,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
     markers.current.set(p.id,L.marker([p.lat,p.lon],{icon:markerIcon(L,String(i+1),kind==='agent'?'agent':'next')}).addTo(instance).bindTooltip((kind==='agent'?'Agente ':'Parada ')+(i+1)));
    }
    const route=validPoints(plan.geometry?.coordinates);
-   if(route.length>=2)L.polyline(route,{color:immersive?'#ff9a4d':'#385d4e',weight:5,opacity:immersive?.7:.37,dashArray:'9 12'}).addTo(instance);
+   if(route.length>=2&&!immersive)L.polyline(route,{color:'#385d4e',weight:5,opacity:.37,dashArray:'9 12'}).addTo(instance);
    const panListener=()=>callback.current?.();
    instance.on('dragstart',panListener);
    let observer:ResizeObserver|undefined;
@@ -148,8 +148,10 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
  },[ready,recenterToken,targetId]);
  useEffect(()=>{
   if(!ready||!map.current||!leafletApi.current||fitToken===0)return;
-  const route=validPoints(plan.geometry?.coordinates);
-  makeBounds(route.length?route:plan.points.map(p=>[p.lat,p.lon]),map.current,leafletApi.current);
+  const route=roadMapPoints(activeLeg?.geometry?.coordinates);
+  const all=route.length?route:validPoints(plan.geometry?.coordinates);
+  const here=pos.current;
+  makeBounds(here&&validMapPosition(here)?[[here.lat,here.lon],...(all.length?all:plan.points.map(p=>[p.lat,p.lon]))]:all.length?all:plan.points.map(p=>[p.lat,p.lon]),map.current,leafletApi.current);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[fitToken,ready]);
  useEffect(()=>{
