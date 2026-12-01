@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {authClient} from '@/lib/auth/client';
+import {clearBrowserVisitDrafts} from '@/lib/visit-draft';
 import Link from 'next/link';
 import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X,House,Settings,Navigation,Building2} from 'lucide-react';
 import {Portal} from '@/components/portal';
@@ -99,7 +100,7 @@ export default function Agent(){
      </div>
     </div>:!error?<div className="mobility-empty" role="status"><CheckCircle2 size={32}/><h2>{justCompleted?'Jornada concluída.':'Sem rota disponível.'}</h2><p>{justCompleted?'Seus registros foram enviados à central.':'Quando a central liberar uma rota, ela aparecerá aqui.'}</p><button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>Atualizar agenda <RefreshCw size={17}/></button></div>:null}
     <div className="mobility-tools"><h2>Seu espaço de trabalho</h2><div><Link href="/visitas"><span><Camera size={21}/></span><div><strong>Minhas visitas</strong><small>Histórico e registros</small></div><ArrowRight size={18}/></Link><Link href="/reembolsos"><span><Wallet size={21}/></span><div><strong>Despesas</strong><small>Reembolsos e comprovantes</small></div><ArrowRight size={18}/></Link></div></div>
-    <nav className="mobility-dock" aria-label="Navegação do agente"><Link href="/agente" aria-current="page"><span><House size={22}/></span>Início</Link><Link href="/rotas"><span><RouteIcon size={22}/></span>Rotas</Link><Link href="/visitas"><span><Camera size={22}/></span>Visitas</Link><Link href="/reembolsos"><span><Wallet size={22}/></span>Despesas</Link><button type="button" onClick={async()=>{if(window.confirm('Deseja sair da sua conta?')){await authClient.signOut();router.replace('/login')}}}><span><LogOut size={22}/></span>Sair</button></nav>
+    <nav className="mobility-dock" aria-label="Navegação do agente"><Link href="/agente" aria-current="page"><span><House size={22}/></span>Início</Link><Link href="/rotas"><span><RouteIcon size={22}/></span>Rotas</Link><Link href="/visitas"><span><Camera size={22}/></span>Visitas</Link><Link href="/reembolsos"><span><Wallet size={22}/></span>Despesas</Link><button type="button" onClick={async()=>{if(window.confirm('Deseja sair da sua conta?')){await authClient.signOut();clearBrowserVisitDrafts();router.replace('/login')}}}><span><LogOut size={22}/></span>Sair</button></nav>
    </div>
    {showRoutes&&<div className="crew-dialog-backdrop crew-animated-backdrop"><section className="crew-dialog" role="dialog" aria-modal="true" aria-labelledby="crew-routes-title"><button type="button" className="crew-dialog-x" onClick={()=>setShowRoutes(false)} aria-label="Fechar"><X size={21}/></button><h2 id="crew-routes-title">Escolha uma rota</h2><div className="crew-route-options">{active.map(r=><Link key={r.id} href={'/campo/'+r.id} className="crew-route-option"><MapPin size={21}/><span><strong>{r.campaign_name}</strong><small>{formatDate(r.route_date)} · {r.stops} paradas · {r.status==='in_progress'?'Em andamento':'Disponível'}</small></span><ArrowRight size={18}/></Link>)}</div></section></div>}
   </section>

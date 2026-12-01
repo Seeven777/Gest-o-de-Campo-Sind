@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useParams,useRouter} from 'next/navigation';
 import {Portal} from '@/components/portal';
 import {parseWorkerAnswer} from '@/lib/field-discovery';
+import {decodeVisitDraft,visitDraftKey} from '@/lib/visit-draft';
 import {hasUsableAddress,hasCoordinates,addressOnlyPlan} from '@/lib/horizon-field';
 import {FieldCompanyDialog} from '@/components/field-company-dialog';
 import {FieldNavigationMap,type ActiveLeg,type CurrentPosition,type FieldPlan} from '@/components/field-navigation-map';
@@ -25,7 +26,7 @@ type Stop={
 };
 type ArrivalPhase='locating'|'saving'|null;
 type RouteData={
- route:{id:string;campaign_name:string;route_date:string;status:string};
+ route:{id:string;agent_id?:string;campaign_name:string;route_date:string;status:string};
  stops:Stop[];
  presence:{active:boolean;last_seen_at:string}|null;
 };
@@ -205,6 +206,7 @@ function CampoGuiadoSession({id}:{id:string}){
  const breakRequestIdRef=useRef<string|null>(null);
  const [answers,setAnswers]=useState<Answers>(blankAnswers),[notes,setNotes]=useState('');
  const [workers,setWorkers]=useState(''),[companyOpen,setCompanyOpen]=useState(false);
+ const [hydratedDraft,setHydratedDraft]=useState<string|null>(null),[draftStatus,setDraftStatus]=useState<'idle'|'saved'|'unavailable'>('idle');
  const [arrivalPhase,setArrivalPhase]=useState<ArrivalPhase>(null);
  const [legResult,setLeg]=useState<{key:string;route:ActiveLeg}|null>(null),[legBusy,setLegBusy]=useState(false),[legError,setLegError]=useState('');
  const [rerouteToken,setRerouteToken]=useState(0),[fitToken,setFitToken]=useState(0);
@@ -249,9 +251,30 @@ function CampoGuiadoSession({id}:{id:string}){
   return [...sequence.map(x=>byId.get(x)).filter((s):s is Stop=>!!s),...data.stops.filter(s=>!sequence.includes(s.id))];
  },[data,plan]);
  const complete=ordered.filter(x=>!!x.checkout_at).length;
- const current=ordered.find(x=>!x.checkout_at);
+ // Resume a checked-in visit before advancing to another company after reload.
+ const current=ordered.find(x=>x.checkin_at&&!x.checkout_at)||ordered.find(x=>!x.checkout_at);
  const activeIndex=current?ordered.indexOf(current)+1:ordered.length;
  const stage=!data?'loading':!current?'done':current.checkin_at?(current.has_photo?'questions':'photo'):!plan?'prepare':!started?'ready':'travel';
+ const draftKey=stage==='questions'?visitDraftKey(data?.route.agent_id,id,current?.visit_id):null;
+ const draftReady=!draftKey||hydratedDraft===draftKey;
+ useEffect(()=>{
+  setHydratedDraft(null);setDraftStatus('idle');setAnswers(blankAnswers());setNotes('');setWorkers('');
+  if(!draftKey)return;
+  try{
+   const raw=sessionStorage.getItem(draftKey),saved=decodeVisitDraft(raw,Date.now());
+   if(saved){setAnswers(saved.answers);setNotes(saved.notes);setWorkers(saved.workers);setDraftStatus('saved');}
+   else if(raw)sessionStorage.removeItem(draftKey);
+  }catch{setDraftStatus('unavailable')}
+  setHydratedDraft(draftKey);
+ },[draftKey]);
+ useEffect(()=>{
+  if(!draftKey||hydratedDraft!==draftKey)return;
+  try{
+   if(!Object.values(answers).some(Boolean)&&!notes&&!workers){sessionStorage.removeItem(draftKey);setDraftStatus('idle');return;}
+   sessionStorage.setItem(draftKey,JSON.stringify({savedAt:Date.now(),answers,notes,workers}));
+   setDraftStatus('saved');
+  }catch{setDraftStatus('unavailable')}
+ },[draftKey,hydratedDraft,answers,notes,workers]);
  const target=plan?.points.find(p=>p.id===current?.id);
  const distance=straightDistance(position,target);
  // Destino é sempre a PRÓXIMA empresa, nunca o ponto GPS do motorista.
@@ -463,12 +486,14 @@ function CampoGuiadoSession({id}:{id:string}){
   finally{photoUpload.current=false;setPhotoBusy(false)}
  }
  async function finish(){
-  if(!current?.visit_id||busy||visitMutation.current||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined)return;
+  if(!current?.visit_id||busy||visitMutation.current||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined||!draftReady)return;
   visitMutation.current=true;
   const stopId=current.id,visitId=current.visit_id;
   setBusy(true);setError('');setNotice('');
   try{
    const result=await send<{error?:string;ok?:boolean;route_completed?:boolean;already_registered?:boolean}>('/api/campo/visita',{action:'finish',stop_id:stopId,visit_id:visitId,...answers,regularity_note:answers.regularity_note||'not_evaluated',worker_count:parseWorkerAnswer(workers),notes});
+   if(result.ok!==true)throw Error('O servidor não confirmou o envio. Suas respostas continuam na tela.');
+   if(draftKey){try{sessionStorage.removeItem(draftKey)}catch{}}
    // Resposta confirmada: avança diretamente, sem esperar outra consulta de toda a rota.
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
     stop.id===stopId?{...stop,checkout_at:new Date().toISOString(),review_status:'pending'}:stop
@@ -623,7 +648,10 @@ function CampoGuiadoSession({id}:{id:string}){
       </div>
       {current?.review_status==='needs_more'&&current.review_notes&&
        <p className="crew-inline-error">A central solicitou revisão: {current.review_notes}</p>}
-      <h1 className="horizon-visit-title">Registrar visita</h1><p className="horizon-visit-subtitle">{current?.trade_name||current?.legal_name}</p>{shownQuestions.map(q=><section className="horizon-question" key={q.key}><QuestionView question={q} value={answers[q.key]} onChange={v=>answer(q.key,v)}/></section>)}
+      <h1 className="horizon-visit-title">Registrar visita</h1><p className="horizon-visit-subtitle">{current?.trade_name||current?.legal_name}</p>
+      {draftStatus==='saved'&&<p className="horizon-draft-status" role="status"><CheckCircle2 size={15}/> Rascunho salvo nesta aba</p>}
+      {draftStatus==='unavailable'&&<p className="crew-inline-info" role="status">O navegador não permite guardar o rascunho. Mantenha esta tela aberta até concluir.</p>}
+      {shownQuestions.map(q=><section className="horizon-question" key={q.key}><QuestionView question={q} value={answers[q.key]} onChange={v=>answer(q.key,v)}/></section>)}
       <div className="crew-observation-field crew-worker-field">
        <label htmlFor="crew-workers">Quantos trabalhadores há na empresa?</label>
        <p className="crew-field-help">Informe a quantidade confirmada no local. Não estime se não souber.</p>
@@ -655,7 +683,7 @@ function CampoGuiadoSession({id}:{id:string}){
         onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadPhoto(file)}}/>
       </label>:
       <div className="crew-form-navigation">
-       <button type="button" className="crew-primary" disabled={busy||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
+       <button type="button" className="crew-primary" disabled={busy||!draftReady||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
         onClick={()=>void finish()}>{busy?'Enviando…':'Concluir visita'} <ArrowRight size={18}/></button>
       </div>}
     </footer>

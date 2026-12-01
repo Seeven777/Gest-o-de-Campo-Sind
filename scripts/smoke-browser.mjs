@@ -9,7 +9,8 @@ const {chromium}=modulePath?await import(pathToFileURL(modulePath).href):await i
 const base=process.env.SMOKE_BASE_URL||'http://127.0.0.1:3100';
 const origin=new URL(base).origin;
 const routeId='00000000-0000-4000-8000-000000000001',stopId='00000000-0000-4000-8000-000000000002';
-const mockRoute={id:routeId,route_date:'2026-12-01',status:'published',stored_status:'published',campaign_name:'Rota de teste',agent_name:'Agente QA',stops:1,completed_stops:0,can_edit:true,edit_token:'00000000000000000000000000000000'};
+const draftRouteId='00000000-0000-4000-8000-000000000004',draftVisitId='00000000-0000-4000-8000-000000000005';
+const mockRoute={id:routeId,agent_id:'00000000-0000-4000-8000-000000000010',route_date:'2026-12-01',status:'published',stored_status:'published',campaign_name:'Rota de teste',agent_name:'Agente QA',stops:1,completed_stops:0,can_edit:true,edit_token:'00000000000000000000000000000000'};
 const mockStop={id:stopId,establishment_id:'00000000-0000-4000-8000-000000000003',position_order:1,legal_name:'Empresa demonstrativa',trade_name:'Pet QA',street:'Rua de teste',street_number:'100',city:'São Paulo',state:'SP',district:'Centro',postal_code:null,cnpj:null,lat:null,lon:null,visit_id:null,checkin_at:null,checkout_at:null,has_photo:false};
 const fixtures={
  '/api/overview':{totals:{establishments:0,routes:0,visits:0,validated:0,registrations:0,approved_expenses:0},registration_ready:true},
@@ -22,13 +23,14 @@ const fixtures={
  '/api/rotas/bairros':{cities:[],districts:[]},
  ['/api/rotas/'+routeId]:{route:mockRoute,stops:[mockStop]},
  ['/api/campo/'+routeId]:{route:mockRoute,stops:[mockStop],presence:null},
+ ['/api/campo/'+draftRouteId]:{route:{...mockRoute,id:draftRouteId,status:'in_progress'},stops:[{...mockStop,visit_id:draftVisitId,checkin_at:'2026-12-01T12:00:00Z',has_photo:true}],presence:null},
  '/api/despesas':{items:[],summary:{total:0,awaiting_paper:0,in_review:0,approved:0,awaiting_ack:0,legacy_paid:0,disputed:0,acknowledged:0},hasMore:false}
 };
 const cases=[
  ...['/login','/aguardando','/convite','/redefinir-senha'].map(url=>['public',url]),
  ...['/dashboard','/empresas','/campanhas','/rotas','/rotas/'+routeId,'/visitas','/validacoes','/cadastros','/reembolsos','/mapa','/localizacoes','/equipes','/relatorios','/importacoes','/configuracoes','/limpeza'].map(url=>['admin',url]),
  ...['/dashboard','/rotas','/validacoes'].map(url=>['supervisor',url]),
- ...['/agente','/rotas','/campo/'+routeId,'/visitas','/reembolsos','/relatorios','/configuracoes'].map(url=>['agent',url]),
+ ...['/agente','/rotas','/campo/'+routeId,'/campo/'+draftRouteId,'/visitas','/reembolsos','/relatorios','/configuracoes'].map(url=>['agent',url]),
  ...['/cadastros','/configuracoes'].map(url=>['cadastro',url]),
  ...['/reembolsos','/configuracoes'].map(url=>['rh',url])
 ];
@@ -60,6 +62,15 @@ try{
     const shell=page.locator(role==='public'?'main':'.app-shell');
     await shell.first().waitFor({state:'visible',timeout:15000});
     await page.waitForTimeout(400);
+    if(url==='/campo/'+draftRouteId){
+     await page.locator('#crew-workers').fill('7');
+     await page.locator('#crew-notes').fill('Rascunho sintético');
+     await page.getByText('Rascunho salvo nesta aba',{exact:true}).waitFor({state:'visible',timeout:5000});
+     await page.reload({waitUntil:'domcontentloaded'});
+     await page.getByText('Rascunho salvo nesta aba',{exact:true}).waitFor({state:'visible',timeout:10000});
+     assert.equal(await page.locator('#crew-workers').inputValue(),'7');
+     assert.equal(await page.locator('#crew-notes').inputValue(),'Rascunho sintético');
+    }
     const title=await page.locator('body').innerText();
     assert.ok(title.trim().length>25,'Tela sem conteúdo');
     assert.ok(!/Application error: a client-side exception/i.test(title),'Erro de renderização');

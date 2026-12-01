@@ -21,3 +21,5 @@
 
 /* Arrival remains the primary action even during GPS recovery. */
 .crew-gps-assist{display:grid;gap:6px;min-width:0}.crew-gps-assist .crew-sheet-alert{margin:0}.crew-gps-assist .crew-gps-adjust{justify-self:start;padding:7px 14px;min-height:44px}.crew-journey .crew-sheet-actions .crew-arrived{font-size:clamp(13px,3.7vw,17px)!important;white-space:normal;line-height:1.2;padding-inline:10px}.crew-journey .crew-sheet-actions .crew-arrived svg{flex:none}
+
+.horizon-draft-status{display:flex;align-items:center;gap:6px;color:#246847;font-size:12px;font-weight:650;margin:0 0 12px}.horizon-draft-status svg{flex:none}

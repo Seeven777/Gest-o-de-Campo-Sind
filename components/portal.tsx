@@ -7,6 +7,7 @@ import {RoleDock} from '@/components/role-dock';
 import {BrandMark} from '@/components/brand-mark';
 import {adminMenu,agentMenu,cadastroMenu,rhMenu} from '@/lib/menu';
 import {authClient} from '@/lib/auth/client';
+import {clearBrowserVisitDrafts} from '@/lib/visit-draft';
 import {homeForRole,canOpenWorkspace} from '@/lib/workspace-access';
 type User={id:string;name:string;email:string;role:'admin'|'supervisor'|'agent'|'cadastro'|'rh'};
 export function Portal({title,subtitle,children,action,immersive=false}:{title:string;subtitle?:string;children:React.ReactNode;action?:React.ReactNode;immersive?:boolean}){
@@ -52,7 +53,7 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
     <div className="side-head"><Link href={agent?'/agente':registrar?'/cadastros':rh?'/reembolsos':'/dashboard'} className="brand"><BrandMark size={42}/><div><strong>SindPetshop<span>-SP</span></strong><small>Campo & Território</small></div></Link><button className="icon-btn side-close" aria-label="Fechar" onClick={()=>setDrawer(false)}><X size={19}/></button></div>
     <div className="side-scroll"><div className="side-unit"><span className="eyebrow">{agent?'ESPAÇO DO AGENTE':registrar?'EQUIPE DE CADASTRO':rh?'RECURSOS HUMANOS':'CENTRAL DE OPERAÇÕES'}</span><strong>{agent?'Sua jornada de campo':registrar?'Confirmação na base sindical':rh?'Conferência e pagamento de reembolsos':'Onde a presença vira resultado.'}</strong></div>
     <nav aria-label="Navegação principal">{groups.map(([g,groupLabel])=>{const subset=items.filter(i=>i.group===g);return subset.length?<div className="nav-section" key={g}><span className="nav-caption">{groupLabel}</span>{subset.map(({href,label,icon:Icon})=><Link key={href} href={href} title={label} onClick={()=>setDrawer(false)} className={`side-link ${pathname===href||pathname.startsWith(href+'/')?'active':''}`}><Icon size={19} strokeWidth={1.9}/><span>{label}</span>{pathname===href&&<span className="active-pin"/>}</Link>)}</div>:null})}</nav></div>
-    <div className="side-footer"><div className="avatar">{user.name.charAt(0).toUpperCase()}</div><div className="user-info"><strong>{user.name}</strong><small>{user.role==='admin'?'Administração':user.role==='supervisor'?'Supervisão':registrar?'Cadastro sindical':rh?'Recursos Humanos':'Agente de campo'}</small></div><button aria-label="Sair" className="icon-btn" onClick={async()=>{await authClient.signOut();router.replace('/login')}}><LogOut size={18}/></button></div>
+    <div className="side-footer"><div className="avatar">{user.name.charAt(0).toUpperCase()}</div><div className="user-info"><strong>{user.name}</strong><small>{user.role==='admin'?'Administração':user.role==='supervisor'?'Supervisão':registrar?'Cadastro sindical':rh?'Recursos Humanos':'Agente de campo'}</small></div><button aria-label="Sair" className="icon-btn" onClick={async()=>{await authClient.signOut();clearBrowserVisitDrafts();router.replace('/login')}}><LogOut size={18}/></button></div>
   </aside>
   {drawer&&<button aria-label="Fechar menu" className="scrim" onClick={()=>setDrawer(false)}/>}
   {moreOpen&&<div className="dock-more-root" id="role-dock-more-panel" onKeyDown={e=>{if(e.key==='Escape')setMoreOpen(false)}}>
@@ -80,7 +81,7 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
     <div className="dock-more-profile">
      <div className="avatar">{user.name.charAt(0).toUpperCase()}</div>
      <div><strong>{user.name}</strong><span>{user.role==='admin'?'Administrador':user.role==='supervisor'?'Supervisor':registrar?'Cadastro sindical':rh?'Recursos Humanos':'Agente de campo'}</span></div>
-     <button type="button" aria-label="Sair da conta" onClick={async()=>{setMoreOpen(false);await authClient.signOut();router.replace('/login')}}><LogOut size={21}/></button>
+     <button type="button" aria-label="Sair da conta" onClick={async()=>{setMoreOpen(false);await authClient.signOut();clearBrowserVisitDrafts();router.replace('/login')}}><LogOut size={21}/></button>
     </div>
    </section>
   </div>}
