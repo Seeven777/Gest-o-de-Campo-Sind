@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {Building2,ChevronDown,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Navigation} from 'lucide-react';
 
 type Props={
- stopId:string;index:number;total:number;completed:number;name:string;distanceLabel:string;distanceKind:string;
+ stopId:string;index:number;total:number;completed:number;name:string;address?:string;addressOnly?:boolean;distanceLabel:string;distanceKind:string;
  wazeUrl:string|null;driving:boolean;busy:boolean;gpsUnavailable:boolean;
  gpsMessage:string;navigationError:boolean;error:string;
  onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
@@ -23,7 +23,7 @@ export function CrewTravelPanel(p:Props){
    <div className="crew-sheet-heading">
     <div className="crew-sheet-company">
      <span className="crew-sheet-eyebrow"><span className="crew-status-dot" aria-hidden="true"/> Parada {p.index} de {p.total}</span>
-     <strong title={p.name}>{p.name}</strong>
+     <strong title={p.name}>{p.name}</strong>{p.address&&<span className="horizon-stop-address">{p.address}</span>}
     </div>
     <div className="crew-sheet-distance">
      <strong>{p.distanceLabel}</strong><span>{p.distanceKind}</span>
@@ -47,7 +47,7 @@ export function CrewTravelPanel(p:Props){
    </div>
    {p.gpsUnavailable&&<p className="crew-sheet-alert" role="status">
     {p.gpsMessage||'Sinal GPS indisponível'}. Aguarde o sinal com o veículo parado.</p>}
-   {p.navigationError&&<p className="crew-sheet-note">Confira o endereço antes de seguir. O trajeto viário está indisponível.</p>}
+   {p.navigationError&&<p className="crew-sheet-note">{p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Confira o endereço antes de seguir. O trajeto viário está indisponível.'}</p>}
    {p.error&&!p.gpsUnavailable&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa encontrada</button>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}

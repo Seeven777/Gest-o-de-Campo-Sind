@@ -5,6 +5,7 @@ import {authClient} from '@/lib/auth/client';
 import Link from 'next/link';
 import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X,House,Settings,Navigation,Building2} from 'lucide-react';
 import {Portal} from '@/components/portal';
+import {hasCoordinates} from '@/lib/horizon-field';
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
 import '../campo/equipe.css';
 import '../campo/equipe-motion.css';
@@ -74,6 +75,7 @@ export default function Agent(){
  const complete=next?Math.max(0,Math.min(next.stops,next.completed_stops||0)):0;
  const remaining=next?Math.max(0,next.stops-complete):0;
  const nextStop=routeStops?.find(s=>!s.checkout_at);
+ const missingCount=routeStops?.filter(s=>!s.checkout_at&&!hasCoordinates(s)).length;
  const doneIds=useMemo(()=>routeStops?.filter(s=>s.checkout_at).map(s=>s.id)||[],[routeStops]);
 
  useEffect(()=>{
@@ -89,9 +91,9 @@ export default function Agent(){
     <div className="mobility-intro"><div><span className="mobility-kicker"><span/> Operação de campo</span><h1>Minha<br/>jornada.</h1><p>{loading?'Consultando sua agenda.':next?'Sua próxima rota está aqui.':'Acompanhe as rotas liberadas pela central.'}</p></div><div className="mobility-date"><CalendarDays size={20}/><span>{next?formatDate(next.route_date):'Agenda'}</span></div></div>
     {error&&<div className="mobility-feedback" role="alert"><strong>Não foi possível carregar as rotas.</strong><p>{error}</p><button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>Tentar novamente <RefreshCw size={16}/></button></div>}
     {loading?<div className="mobility-empty" role="status"><RefreshCw size={28}/><h2>Preparando sua jornada</h2><p>Consultando a central de operações.</p></div>:!error&&next?<div className="mobility-grid">
-     <div className="mobility-map-card"><div className="mobility-map-content">{previewPlan?<FieldNavigationMap plan={previewPlan} targetId={nextStop?.id} completedIds={doneIds} immersive/>:<div className="mobility-map-empty"><MapPin size={42}/><span>{routeStops?'Localizações não disponíveis':'Carregando paradas…'}</span></div>}</div><div className="mobility-map-top"><span>{next.status==='in_progress'?'Em andamento':'Pronta para iniciar'}</span><span>{previewPlan?'Pontos da rota':'Rota atribuída'}</span></div><div className="mobility-map-info"><div><small>SEU PERCURSO</small><h2>{next.campaign_name||'Rota de campo'}</h2><p>{next.neighborhood_label||'Região atribuída pela central'}</p></div><Link href={'/campo/'+next.id} aria-label="Abrir percurso"><ArrowRight size={23}/></Link></div></div>
-     <div className="mobility-route-controls"><Link className="mobility-cta" href={'/campo/'+next.id}><span><strong>{next.status==='in_progress'?'Continuar jornada':'Iniciar jornada'}</strong><small>{nextStop?.trade_name||nextStop?.legal_name||'Ver próxima parada'}</small></span><span className="mobility-cta-arrow"><ArrowRight size={24}/></span></Link>
-     <div className="mobility-stats"><div><Building2 size={22}/><strong>{next.stops}</strong><span>Empresas na rota</span></div><div><CheckCircle2 size={22}/><strong>{complete}</strong><span>Visitas concluídas</span></div></div>
+     <div className="mobility-map-card"><div className="mobility-map-content">{previewPlan?<FieldNavigationMap plan={previewPlan} targetId={nextStop?.id} completedIds={doneIds} immersive/>:<div className="mobility-map-empty"><MapPin size={42}/><span>{routeStops?'Confirme os endereços para navegar':'Carregando paradas…'}</span></div>}</div><div className="mobility-map-top"><span>{next.status==='in_progress'?'Em andamento':missingCount?'Endereços pendentes':routeStops?.length?'Rota atribuída':'Verificando paradas'}</span><span>{previewPlan?'Pontos da rota':'Rota atribuída'}</span></div><div className="mobility-map-info"><div><small>SEU PERCURSO</small><h2>{next.campaign_name||'Rota de campo'}</h2><p>{next.neighborhood_label||'Região atribuída pela central'}</p></div><Link href={'/campo/'+next.id} aria-label="Abrir percurso"><ArrowRight size={23}/></Link></div></div>
+     <div className="mobility-route-controls"><Link className="mobility-cta" href={'/campo/'+next.id}><span><strong>{next.status==='in_progress'?'Continuar jornada':missingCount?'Conferir percurso':'Abrir jornada'}</strong><small>{nextStop?.trade_name||nextStop?.legal_name||'Ver próxima parada'}</small></span><span className="mobility-cta-arrow"><ArrowRight size={24}/></span></Link>
+     {Boolean(missingCount)&&<div className="horizon-home-warning" role="status"><MapPin size={18}/><span>{missingCount} {missingCount===1?'endereço precisa':'endereços precisam'} de confirmação. Confira antes de sair.</span></div>}<div className="mobility-stats"><div><Building2 size={22}/><strong>{next.stops}</strong><span>Empresas na rota</span></div><div><CheckCircle2 size={22}/><strong>{complete}</strong><span>Visitas concluídas</span></div></div>
      <div className="mobility-progress"><div><strong>{remaining} {remaining===1?'parada restante':'paradas restantes'}</strong><span>{next.stops?Math.round(complete/next.stops*100):0}%</span></div><progress max={Math.max(1,next.stops)} value={complete} aria-label="Progresso da rota"/></div>
      {active.length>1&&<button className="mobility-all-routes" type="button" onClick={()=>setShowRoutes(true)}><RouteIcon size={19}/> Ver minhas {active.length} rotas <ArrowRight size={18}/></button>}
      </div>

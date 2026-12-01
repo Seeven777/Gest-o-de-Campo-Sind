@@ -54,8 +54,8 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
   if(pts.length>1){
    const mobile=window.innerWidth<=800;
    const viewport=element.current?.clientHeight||window.innerHeight;
-   const top=mobile?Math.min(172,viewport*.24):120;
-   const bottom=mobile?Math.min(290,viewport*.4):220;
+   const top=compact?20:mobile?Math.min(172,viewport*.24):120;
+   const bottom=compact?20:mobile?Math.min(290,viewport*.4):220;
    instance.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[25,top],paddingBottomRight:[25,bottom],maxZoom:16,animate:true});
   }else if(pts.length===1)instance.setView(pts[0],15);
  };
@@ -81,6 +81,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
     observer.observe(element.current);
    }
    const all=plan.points.map(p=>[p.lat,p.lon]);
+   if(!all.length&&!route.length){const initial=pos.current;instance.setView(initial?[initial.lat,initial.lon]:[-23.55,-46.63],initial?15:7);}
    window.requestAnimationFrame(()=>{if(!disposed){instance.invalidateSize();makeBounds(all.length?all:route,instance,L);setReady(true)}});
    return ()=>{instance.off('dragstart',panListener);observer?.disconnect()};
   }).then(cleanup=>{if(disposed)cleanup?.();else cleanupRef.current=cleanup||null}).catch(e=>{if(!disposed)setError(e instanceof Error?e.message:'Falha no mapa')});
