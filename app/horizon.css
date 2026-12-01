@@ -11,3 +11,6 @@
 @media(prefers-reduced-motion:reduce){.horizon-dashboard *{transition:none!important;animation:none!important}}
 
 .horizon-release{display:block!important}.horizon-release summary{display:flex;gap:9px;align-items:center;cursor:pointer;list-style:none;min-height:38px}.horizon-release summary span{margin-left:auto;font-weight:500}.horizon-release-list{display:grid;gap:6px;margin:12px 0}.horizon-release-list>div{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center;background:#fff8f1;padding:8px;border-radius:9px}.horizon-release-list>div>span{font-size:11px;font-weight:650}.horizon-release>p{margin:9px 0 0}
+
+/* Active leg legend: orange solid is road geometry, dashed is bearing only. */
+.horizon-map-legend{display:flex;align-items:center;gap:9px;color:#514b43;font-size:12px;font-weight:650;line-height:1.4}.horizon-map-legend>span{width:30px;height:0;border-top:4px solid #d85d00;border-radius:3px;flex:none}.horizon-map-legend>span.direction{border-top-style:dashed}.crew-journey .crew-sheet-actions .crew-waze-link,.crew-journey .crew-sheet-actions .crew-waze-link span,.crew-journey .crew-sheet-actions .crew-waze-link svg{color:#fff!important}.crew-journey .crew-sheet-actions .crew-waze-link.is-driving{opacity:.45}

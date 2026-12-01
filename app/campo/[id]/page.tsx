@@ -9,6 +9,7 @@ import {FieldCompanyDialog} from '@/components/field-company-dialog';
 import {FieldNavigationMap,type ActiveLeg,type CurrentPosition,type FieldPlan} from '@/components/field-navigation-map';
 import {ArrowLeft,ArrowRight,Camera,CheckCircle2,LocateFixed,MapPin,Navigation,Route as RouteIcon,X,ExternalLink,RotateCcw,CornerUpLeft,CornerUpRight,MoveUp} from 'lucide-react';
 import {CrewTravelPanel} from '@/components/crew-travel-panel';
+import {directionMapPoints,roadMapPoints} from '@/lib/field-map-direction';
 import {isRecentNavigationHandoff} from '@/lib/field-navigation-handoff';
 import {fieldRouteFingerprint,canReuseFieldPlanCache} from '@/lib/field-route-cache';
 import '../jornada.css';
@@ -204,7 +205,7 @@ function CampoGuiadoSession({id}:{id:string}){
  const [answers,setAnswers]=useState<Answers>(blankAnswers),[notes,setNotes]=useState('');
  const [workers,setWorkers]=useState(''),[companyOpen,setCompanyOpen]=useState(false);
  const [arrivalPhase,setArrivalPhase]=useState<ArrivalPhase>(null);
- const [leg,setLeg]=useState<ActiveLeg|null>(null),[legBusy,setLegBusy]=useState(false),[legError,setLegError]=useState('');
+ const [legResult,setLeg]=useState<{key:string;route:ActiveLeg}|null>(null),[legBusy,setLegBusy]=useState(false),[legError,setLegError]=useState('');
  const [rerouteToken,setRerouteToken]=useState(0);
  const sentAt=useRef(0),positionRef=useRef<CurrentPosition|null>(null),positionUpdatedAt=useRef(0);
  const wazeHandoffAt=useRef(0);
@@ -271,6 +272,8 @@ function CampoGuiadoSession({id}:{id:string}){
  const remaining=ordered.length-complete;
  const currentStopId=current?.id;
  const havePosition=!!position;
+ const legKey=JSON.stringify([id,currentStopId,target?.lat,target?.lon,rerouteToken]);
+ const leg=started&&havePosition&&legResult?.key===legKey?legResult.route:null;
  useEffect(()=>{
   if(!started||!currentStopId||!target||!havePosition){setLeg(null);setLegBusy(false);return}
   const p=positionRef.current;
@@ -286,7 +289,7 @@ function CampoGuiadoSession({id}:{id:string}){
      signal:ctrl.signal,cache:'no-store'});
     const route=await apiResponse<ActiveLeg & {error?:string}>(r);
     if(!r.ok)throw Error(route.error||'Não foi possível obter as orientações.');
-    if(alive)setLeg(route);
+    if(alive)setLeg({key:legKey,route});
    }catch(e){
     if(alive&&!ctrl.signal.aborted)setLegError(e instanceof Error?e.message:'Orientações indisponíveis.');
    }finally{if(alive)setLegBusy(false)}
@@ -547,7 +550,7 @@ function CampoGuiadoSession({id}:{id:string}){
    <div className="crew-route-map">
     {plan?<FieldNavigationMap plan={plan} targetId={current?.id} current={position}
       follow={follow} immersive completedIds={ordered.filter(s=>!!s.checkout_at).map(s=>s.id)}
-      recenterToken={recenterToken} activeLeg={leg} onManualPan={()=>setFollow(false)}/>:
+      recenterToken={recenterToken} activeLeg={stage==='travel'?leg:null} showDirection={stage==='travel'} onManualPan={()=>setFollow(false)}/>:
       <div className="crew-map-placeholder" aria-hidden="true"><RouteIcon size={68}/></div>}
    </div>
    <div className="crew-map-wash" aria-hidden="true"/>
@@ -589,7 +592,8 @@ function CampoGuiadoSession({id}:{id:string}){
        ?fmtDistance(navigationStatus.remainingRoadM):distance!==null?fmtDistance(distance):'—'}
       distanceKind={navigationStatus?.remainingRoadM!=null?'pela rota':'em linha reta'} wazeUrl={wazeLink}
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
-      gpsMessage={gpsAccuracyText} navigationError={!!legError||!target||!!plan?.route_warning} error={error}
+      gpsMessage={gpsAccuracyText} navigationError={!!legError||!target||(!leg&&!!plan?.route_warning)} error={error}
+      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} directionVisible={directionMapPoints(position,target,true,roadMapPoints(leg?.geometry?.coordinates).length>=2).length===2}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}

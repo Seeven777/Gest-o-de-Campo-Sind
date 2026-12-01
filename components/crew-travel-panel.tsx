@@ -5,7 +5,7 @@ import {Building2,ChevronDown,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Nav
 type Props={
  stopId:string;index:number;total:number;completed:number;name:string;address?:string;addressOnly?:boolean;distanceLabel:string;distanceKind:string;
  wazeUrl:string|null;driving:boolean;busy:boolean;gpsUnavailable:boolean;
- gpsMessage:string;navigationError:boolean;error:string;
+ gpsMessage:string;navigationError:boolean;error:string;directionVisible?:boolean;roadVisible?:boolean;
  onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
  onBlockedWaze:()=>void;onWazeOpen:()=>void;
 };
@@ -47,7 +47,8 @@ export function CrewTravelPanel(p:Props){
    </div>
    {p.gpsUnavailable&&<p className="crew-sheet-alert" role="status">
     {p.gpsMessage||'Sinal GPS indisponível'}. Aguarde o sinal com o veículo parado.</p>}
-   {p.navigationError&&<p className="crew-sheet-note">{p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Confira o endereço antes de seguir. O trajeto viário está indisponível.'}</p>}
+   {(p.directionVisible||p.roadVisible)&&<div className="horizon-map-legend" role="status"><span className={p.roadVisible?'road':'direction'} aria-hidden="true"/>{p.roadVisible?'Percurso viário calculado':'Direção aproximada · linha reta'}</div>}
+   {p.navigationError&&<p className="crew-sheet-note">{p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Confira o endereço no Waze. A linha tracejada indica apenas a direção, não as ruas a seguir.'}</p>}
    {p.error&&!p.gpsUnavailable&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa encontrada</button>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}
