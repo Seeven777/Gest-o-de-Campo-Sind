@@ -36,7 +36,7 @@ test('observações opcionais ficam após as perguntas no formulário unificado,
  assert.match(field,/shownQuestions\.map\(q=>/);
  assert.match(field,/<div className="crew-observation-field">/);
  assert.ok(field.indexOf('shownQuestions.map(q=>')<field.indexOf('<label className="crew-observation-label" htmlFor="crew-notes">'));
- assert.match(field,/disabled=\{busy\|\|shownQuestions.some\(q=>!answers\[q.key\]\)\|\|parseWorkerAnswer\(workers\)===undefined\}/);
+ assert.match(field,/disabled=\{busy\|\|!draftReady\|\|shownQuestions.some\(q=>!answers\[q.key\]\)\|\|parseWorkerAnswer\(workers\)===undefined\}/);
  assert.match(field,/maxLength=\{2000\} value=\{notes\}/);
  assert.match(field,/onChange=\{e=>setNotes\(e.target.value\)\}/);
  assert.match(field,/notes,?\b/);
