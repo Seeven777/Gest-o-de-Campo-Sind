@@ -1,1 +1,14 @@
-{"ignoreCommand":"exit 0"}
+{
+  "framework": "nextjs",
+  "crons": [
+    {
+      "path": "/api/cron/limpar-fotos",
+      "schedule": "0 3 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feat/campo-ux-v2-20261201": false
+    }
+  }
+}
