@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {currentIdentity} from '@/lib/access';
 import {db} from '@/lib/db';
+import {HEIGIT_ENDPOINTS} from '@/lib/heigit-endpoints';
 import {isConfiguredService} from '@/lib/release-readiness';
 import {validMapPosition} from '@/lib/field-map-direction';
 
@@ -11,9 +12,9 @@ type Point={id:string;position_order:number;legal_name:string;trade_name:string|
 type Coordinates=[number,number];
 
 async function ors(url:string,init:RequestInit,token:string,accept:'application/json'|'application/geo+json'='application/json'){
- const signal=AbortSignal.timeout(url.includes('/geocode/')?7000:12000);
+ const signal=AbortSignal.timeout(url.startsWith(HEIGIT_ENDPOINTS.geocode)?7000:12000);
  const response=await fetch(url,{...init,signal,headers:{Authorization:token,Accept:accept,...(init.body?{'Content-Type':'application/json'}:{})},cache:'no-store'});
- if(!response.ok){const detail=(await response.text()).slice(0,250);throw new Error('Roteirizador indisponível (HTTP '+response.status+'): '+detail);}
+ if(!response.ok){throw new Error('Roteirizador indisponível (HTTP '+response.status+').');}
  return response.json();
 }
 export const maxDuration=60;
@@ -48,7 +49,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   if(!stop.street||!stop.city){missing.push(stop.legal_name);continue}
   try{
    attempts++;
-   const url='https://api.openrouteservice.org/geocode/search?'+new URLSearchParams({text:query,size:'1','boundary.country':'BRA'});
+   const url=HEIGIT_ENDPOINTS.geocode+'?'+new URLSearchParams({text:query,size:'1','boundary.country':'BRA'});
    const result=await ors(url,{},token);
    const coords=result?.features?.[0]?.geometry?.coordinates as number[]|undefined;
    if(!coords||!validMapPosition({lat:coords[1],lon:coords[0]})){missing.push(stop.legal_name);continue}
@@ -70,7 +71,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  try{
   // O primeiro endereço é o ponto inicial. Os demais são otimizados pelo serviço VROOM.
   const jobCoords=origin?coords:coords.slice(1);
-  const optimization=await ors('https://api.openrouteservice.org/optimization',{
+  const optimization=await ors(HEIGIT_ENDPOINTS.optimization,{
    method:'POST',body:JSON.stringify({jobs:jobCoords.map((location,i)=>({id:i+1,location})),vehicles:[{id:1,profile:'driving-car',start:origin||coords[0]}]})
   },token);
   const best=optimization?.routes?.[0]?.steps?.filter((s:{type:string})=>s.type==='job').map((s:{id:number})=>Number(s.id));
@@ -79,7 +80,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   if(new Set(indices).size!==located.length||indices.some((i:number)=>i<0||i>=located.length))return fail('A sequência otimizada retornou paradas inválidas.',502);
   const sorted=origin?[origin,...indices.map((i:number)=>coords[i])]:indices.map((i:number)=>coords[i]);
   stage='directions';
-  const directions=await ors('https://api.openrouteservice.org/v2/directions/driving-car/geojson',
+  const directions=await ors(HEIGIT_ENDPOINTS.directions,
    {method:'POST',body:JSON.stringify({coordinates:sorted,instructions:false})},token,'application/geo+json');
   const feature=directions?.features?.[0],geometry=feature?.geometry;
   if(!geometry||geometry.type!=='LineString'||!Array.isArray(geometry.coordinates))return fail('Não foi possível desenhar o trajeto pelas ruas.',502);

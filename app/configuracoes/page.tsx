@@ -13,6 +13,8 @@ export default function Configuracoes(){
  const [data,setData]=useState<Cfg|null>(null),[error,setError]=useState(''),[checks,setChecks]=useState<Check[]|null>(null);
  const [environment,setEnvironment]=useState<'production'|'preview'|'development'|null>(null);
  const [diagnosticError,setDiagnosticError]=useState(false);
+ const [routingTest,setRoutingTest]=useState<{ok:boolean;message:string}|null>(null),[testingRouting,setTestingRouting]=useState(false);
+ async function testRouting(){if(testingRouting)return;setTestingRouting(true);setRoutingTest(null);try{const r=await fetch('/api/admin/testar-roteirizacao',{method:'POST',cache:'no-store'});const d=await r.json();setRoutingTest({ok:r.ok&&d.ok===true,message:d.message||d.error||'Teste indisponível.'});}catch{setRoutingTest({ok:false,message:'Falha ao consultar o teste.'})}finally{setTestingRouting(false)}}
  useEffect(()=>{
   let live=true;
   fetch('/api/configuracoes',{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao carregar perfil.');return d})
@@ -58,6 +60,7 @@ export default function Configuracoes(){
     {Boolean(checks?.length)&&checks?.every(c=>c.ready)&&<p role="status" style={{fontSize:13,color:'#246d48',marginTop:13,lineHeight:1.55}}>
      Estrutura do banco compatível. Os acessos e os fluxos de Cadastro e RH ainda precisam de homologação funcional com usuários autorizados.
     </p>}
+    <div style={{display:'grid',gap:8,margin:'16px 0'}}><button type="button" className="button secondary" disabled={testingRouting} onClick={()=>void testRouting()}>{testingRouting?'Testando conexão…':'Testar roteirização real'}</button><small className="muted">Consulta um percurso público fixo, sem utilizar GPS ou registros da equipe.</small>{routingTest&&<p role="status" className={routingTest.ok?'success':'error'}>{routingTest.message}</p>}</div>
     <Link href="/equipes" className="link-inline"><Users size={16}/> Gerenciar usuários e permissões <ArrowRight size={15}/></Link>
    </section>
    <OperationalIssues onChanged={()=>{void fetch('/api/admin/prontidao',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Diagnóstico indisponível');return r.json()}).then(p=>{setChecks(p.checks||[]);setDiagnosticError(false)}).catch(()=>setDiagnosticError(true))}}/>

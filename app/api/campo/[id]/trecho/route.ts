@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {currentIdentity} from '@/lib/access';
 import {db} from '@/lib/db';
+import {HEIGIT_ENDPOINTS,routingFailure} from '@/lib/heigit-endpoints';
 import {isConfiguredService} from '@/lib/release-readiness';
 import {roadMapPoints,validMapPosition} from '@/lib/field-map-direction';
 export const runtime='nodejs';
@@ -31,13 +32,13 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const key=process.env.OPENROUTESERVICE_API_KEY;
  if(!key||!isConfiguredService(key,'routing'))return fail('Serviço de navegação não configurado neste ambiente. Use o Waze.',503);
  try{
-  const res=await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson',{
+  const res=await fetch(HEIGIT_ENDPOINTS.directions,{
    method:'POST',
    headers:{Authorization:key,Accept:'application/geo+json','Content-Type':'application/json'},
    body:JSON.stringify({coordinates:[[lon,lat],[endLon,endLat]],preference:'recommended',language:'pt',instructions:true,instructions_format:'text'}),
    signal:AbortSignal.timeout(17000),cache:'no-store'
   });
-  if(!res.ok){console.error('[field leg routing]',res.status);return fail(res.status===429?'O serviço de mapas atingiu seu limite. Tente novamente mais tarde.':'Não foi possível calcular o trecho agora.',503)}
+  if(!res.ok){console.error('[field leg routing]',res.status);return fail(routingFailure(res.status),503)}
   const response=await res.json() as {features?:{geometry?:{type?:string;coordinates?:unknown};properties?:{summary?:{distance?:number;duration?:number};segments?:{steps?:{instruction?:string;type?:number;distance?:number;duration?:number;way_points?:number[]}[]}[]}}[]};
   const feat=response.features?.[0];const coords=feat?.geometry?.coordinates;
   if(feat?.geometry?.type!=='LineString'||!Array.isArray(coords)||coords.length<2||coords.length>120000)return fail('O provedor não retornou um trajeto válido.',503);
