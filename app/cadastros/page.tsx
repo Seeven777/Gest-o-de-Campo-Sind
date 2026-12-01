@@ -33,6 +33,7 @@ export default function Cadastros(){
  const [notice,setNotice]=useState(''),[openId,setOpenId]=useState('');
  const [reference,setReference]=useState(''),[checked,setChecked]=useState(false),[saving,setSaving]=useState(false);
  const [copied,setCopied]=useState('');
+ const confirmationInFlight=useRef(false);
  const inputRef=useRef<HTMLInputElement|null>(null);
  const canConfirm=role==='admin'||role==='cadastro';
  const roleReady=role!==null;
@@ -100,8 +101,8 @@ export default function Cadastros(){
   }catch{setError('Não foi possível copiar o CNPJ neste dispositivo. Selecione o número manualmente.')}
  };
  async function confirm(item:Company){
-  if(!canConfirm||!checked||reference.trim().length<3||saving)return;
-  setSaving(true);setError('');setNotice('');
+  if(!canConfirm||!checked||reference.trim().length<3||saving||confirmationInFlight.current)return;
+  confirmationInFlight.current=true;setSaving(true);setError('');setNotice('');
   try{
    const r=await fetch('/api/cadastros',{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -115,7 +116,7 @@ export default function Cadastros(){
    setNotice('Confirmação de '+companyName(item)+' registrada com sucesso. O histórico foi atualizado.');
    resetReview();setRevision(n=>n+1);
   }catch(e){setError(e instanceof Error?e.message:'Falha ao registrar a confirmação.')}
-  finally{setSaving(false)}
+  finally{confirmationInFlight.current=false;setSaving(false)}
  }
  const title=view==='pending'?'Aguardando cadastro':'Cadastros sindicais confirmados';
  return <Portal title="Área de Cadastro" subtitle="Conferência de empresas validadas e registro de confirmação na base sindical.">

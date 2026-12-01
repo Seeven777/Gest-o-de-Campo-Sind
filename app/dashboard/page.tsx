@@ -54,7 +54,7 @@ export default function Dashboard(){
    {cards.map(({title,value:metric,icon:Icon,sub,href})=><Link href={href} className="horizon-metric" key={title}><span><Icon size={18}/>{title}<ArrowUpRight size={15}/></span><strong>{value(metric)}</strong><small>{sub}</small></Link>)}
   </section>
   <HorizonCommandCenter/>
-  {admin&&pending.length>0&&<div className="horizon-readiness"><ShieldAlert size={20}/><div><strong>{pending.length} configuração(ões) pendente(s)</strong><p>{pending.map(x=>x.label).join(' · ')}</p></div><Link href="/configuracoes">Conferir <ArrowRight size={15}/></Link></div>}
+  {admin&&<details className="horizon-readiness horizon-release"><summary><ShieldAlert size={20}/><strong>{checks?pending.length?pending.length+' pendências para liberação':'Configuração básica conferida':'Prontidão não verificada'}</strong><span>Ver detalhes</span></summary>{checks?<div className="horizon-release-list">{checks.map(c=><div key={c.label}><span>{c.ready?'Conferido':'Pendente'}</span>{c.label}</div>)}</div>:<p>Atualize os indicadores para consultar o diagnóstico.</p>}<Link href="/configuracoes">Abrir diagnóstico <ArrowRight size={15}/></Link><p>Configuração não substitui teste de ponta a ponta.</p></details>}
   <div className="horizon-admin-links"><span>Despesas aprovadas ou pagas: <strong>{data?currency(data.approved_expenses):'—'}</strong></span>{admin&&<Link href="/reembolsos">Reembolsos <ArrowRight size={16}/></Link>}{admin&&<Link href="/equipes">Pessoas e acessos <ArrowRight size={16}/></Link>}<Link href="/mapa">Cobertura estadual <ArrowRight size={16}/></Link><Link href="/relatorios">Indicadores <ArrowRight size={16}/></Link></div>
  </div>
  </Portal>;
