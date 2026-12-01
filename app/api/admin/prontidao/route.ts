@@ -17,9 +17,9 @@ export async function GET(){
     {label:'Migração 008 — confirmação sindical',ready:schema.cadastro&&schema.rolesCadastro},
     {label:'Migração 009 — RH e reembolsos',ready:schema.rh&&schema.rolesRh},
     {label:'Migração 010 — trabalhadores e empresas em campo',ready:schema.fieldDiscovery},
-    {label:'Fotografia privada — credencial configurada (requer teste real)',ready:isConfiguredService(process.env.BLOB_READ_WRITE_TOKEN,'blob')},
-    {label:'Navegação externa — credencial configurada (requer teste real)',ready:isConfiguredService(process.env.OPENROUTESERVICE_API_KEY,'routing')},
-    {label:'Limpeza automática de evidências — credencial configurada',ready:isConfiguredService(process.env.CRON_SECRET,'cron')},
+    {label:'Fotografia privada — credencial válida em formato (teste real necessário)',ready:isConfiguredService(process.env.BLOB_READ_WRITE_TOKEN,'blob')},
+    {label:'Roteirização pelas ruas — credencial válida em formato (teste real necessário)',ready:isConfiguredService(process.env.OPENROUTESERVICE_API_KEY,'routing')},
+    {label:'Retenção de evidências — segredo da rotina configurado (agendamento apenas em produção)',ready:isConfiguredService(process.env.CRON_SECRET,'cron')},
     {label:'Jornada única por agente — '+Number(conflicts?.agents??0)+' conflitos',ready:Number(conflicts?.agents??0)===0},
     {label:'Endereços nas rotas ativas — '+Number(counts?.missing??0)+' sem coordenadas',ready:Number(counts?.missing??0)===0},
   ];

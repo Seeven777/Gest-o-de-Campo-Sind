@@ -93,7 +93,7 @@ export default function Equipes(){
    ?`A migração ${name} ainda não está aplicada na produção. Use o QA para homologar; a alteração real deste cargo só poderá ocorrer após migração autorizada.`
    :`A migração ${name} não está pronta neste banco. Verifique a preparação do Neon antes de salvar.`;
  };
- const qaPreview='https://gest-o-de-campo-sind-git-fix-cadastro-busca-cnpj-375062-seeven.vercel.app';
+ const qaPreview='https://gest-o-de-campo-sind-git-feat-campo-ux-v2-20261201-seeven.vercel.app';
  return <Portal title="Pessoas & Acessos" subtitle="Analise novos cadastros e defina quem pode utilizar a plataforma.">
   <StudioPageBanner eyebrow="PESSOAS & PERMISSÕES" title="Sua equipe, organizada." description="Aprove solicitações e acompanhe os acessos com segurança." icon={UsersRound}/>
   {loading?<section className="panel"><p className="muted">Carregando solicitações...</p></section>:denied?<section className="panel"><h2>Acesso reservado à administração</h2><p className="muted">Somente administradores podem aprovar novas contas.</p></section>:<>

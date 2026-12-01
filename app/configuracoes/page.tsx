@@ -2,6 +2,7 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {Portal} from '@/components/portal';
+import {OperationalIssues} from '@/components/operational-issues';
 import {StudioPageBanner} from '@/components/studio-page-banner';
 import {ArrowRight,CheckCircle2,Database,ShieldAlert,Users} from 'lucide-react';
 
@@ -37,8 +38,8 @@ export default function Configuracoes(){
   </section>
   {data?.administrator&&<>
    <section className="panel" style={{marginBottom:18}}>
-    <div className="panel-title"><div><small>PREPARAÇÃO DO SISTEMA</small><h2>Banco de dados e novos cargos</h2></div><Database size={24} color="#d46d24"/></div>
-    <p className="muted">Diagnóstico do Neon conectado a este ambiente. Esta página não altera o banco.{' '}
+    <div className="panel-title"><div><small>PREPARAÇÃO DO SISTEMA</small><h2>Diagnóstico de liberação</h2></div><Database size={24} color="#d46d24"/></div>
+    <p className="muted">Diagnóstico do banco e dos serviços conectados a este ambiente. Nenhuma alteração é feita sem uma ação de confirmação.{' '}
      <strong>Ambiente: {environment==='production'?'Produção':environment==='preview'?'Preview / Testes':environment==='development'?'Desenvolvimento':'Identificando...'}</strong></p>
     <div style={{display:'grid',gap:9,marginTop:13}}>
      {checks?.map(check=><div key={check.label} style={{display:'flex',alignItems:'center',gap:10,padding:13,border:'1px solid #e6ebe4',borderRadius:11}}>
@@ -51,14 +52,15 @@ export default function Configuracoes(){
     </div>
     {checks?.some(c=>!c.ready)&&<p style={{fontSize:13,color:'#82603d',marginTop:13,lineHeight:1.55}} role="alert">
      {environment==='production'
-      ?'A produção está sem a estrutura necessária. Cadastro e RH permanecem indisponíveis. Homologue primeiro no Preview; depois obtenha autorização, prepare backup de produção e aplique as migrações 008 e 009 em ordem, validando o resultado antes de liberar essas funções.'
-      :'Este ambiente ainda não está preparado. Após backup da branch de testes correta e autorização, aplique as migrações 008 e 009 em ordem e confira novamente. Não utilize a branch principal para homologação.'}
+      ?'Há verificações pendentes. Confira os itens individualmente: migrações, credenciais e dados operacionais são problemas diferentes. Homologue antes de alterar a produção.'
+      :'Confira os serviços e as pendências operacionais abaixo. Aplique migrações somente quando o item correspondente estiver pendente. Não utilize a branch principal para homologação.'}
     </p>}
     {Boolean(checks?.length)&&checks?.every(c=>c.ready)&&<p role="status" style={{fontSize:13,color:'#246d48',marginTop:13,lineHeight:1.55}}>
      Estrutura do banco compatível. Os acessos e os fluxos de Cadastro e RH ainda precisam de homologação funcional com usuários autorizados.
     </p>}
     <Link href="/equipes" className="link-inline"><Users size={16}/> Gerenciar usuários e permissões <ArrowRight size={15}/></Link>
    </section>
+   <OperationalIssues onChanged={()=>{void fetch('/api/admin/prontidao',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Diagnóstico indisponível');return r.json()}).then(p=>{setChecks(p.checks||[]);setDiagnosticError(false)}).catch(()=>setDiagnosticError(true))}}/>
    <section className="panel">
     <div className="panel-title"><div><small>OPERAÇÃO</small><h2>Empresas e conferência sindical</h2></div></div>
     <p className="muted">Empresas na base operacional: <strong>{data.company_count??'—'}</strong></p>

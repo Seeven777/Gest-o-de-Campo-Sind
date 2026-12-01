@@ -576,8 +576,8 @@ function CampoGuiadoSession({id}:{id:string}){
        ?fmtDistance(navigationStatus.remainingRoadM):distance!==null?fmtDistance(distance):'—'}
       distanceKind={navigationStatus?.remainingRoadM!=null?'pela rota':'em linha reta'} etaLabel={navigationStatus?.remainingSeconds!=null?Math.max(1,Math.ceil(navigationStatus.remainingSeconds/60))+' min estimados':undefined} wazeUrl={wazeLink}
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
-      gpsMessage={gpsAccuracyText} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
-      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}}
+      gpsMessage={gpsAccuracyText} routingMessage={legError} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
+      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
