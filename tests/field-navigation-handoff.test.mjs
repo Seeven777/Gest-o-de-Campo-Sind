@@ -41,3 +41,5 @@ test('observações opcionais ficam após as perguntas no formulário unificado,
  assert.match(field,/onChange=\{e=>setNotes\(e.target.value\)\}/);
  assert.match(field,/notes,?\b/);
 });
+
+test('chegada permanece visível com GPS impreciso; ajuste auxiliar e erros independentes',()=>{const panel=readFileSync(new URL('../components/crew-travel-panel.tsx',import.meta.url),'utf8');const arrival=panel.indexOf('onClick={p.onArrive}');const recovery=panel.indexOf('{p.gpsUnavailable&&');assert.ok(arrival>=0&&recovery>arrival);assert.doesNotMatch(panel,/\{p\.gpsUnavailable\?/);assert.match(panel,/onClick=\{p\.onGpsFix\}/);assert.match(panel,/disabled=\{p\.busy\|\|p\.driving\}/);assert.match(panel,/\{p\.error&&/);});

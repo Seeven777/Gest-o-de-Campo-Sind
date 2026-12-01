@@ -30,14 +30,9 @@ export function CrewTravelPanel(p:Props){
     </div>
    </div>
    <div className="crew-sheet-actions">
-    {p.gpsUnavailable?
-     <button type="button" className="crew-arrived crew-recover" disabled={p.busy||p.driving}
-      title={p.driving?'Pare o veículo em segurança antes de usar.':undefined} onClick={p.onGpsFix}>
-      <LocateFixed size={21}/>{p.busy?'Localizando…':'Ajustar GPS'}
-     </button>:
-     <button type="button" className="crew-arrived" disabled={p.busy||p.driving}
+    <button type="button" className="crew-arrived" disabled={p.busy||p.driving}
       title={p.driving?'Pare o veículo em segurança antes de registrar a chegada.':'Confirmar chegada com veículo parado'}
-      onClick={p.onArrive}><MapPin size={22}/> Cheguei ao local</button>}
+      onClick={p.onArrive}><MapPin size={22}/> Cheguei ao local</button>
     {p.wazeUrl&&<a className={'crew-waze-link crew-sheet-waze'+(p.driving?' is-driving':'')}
      href={p.wazeUrl} target="_blank" rel="noopener noreferrer" tabIndex={p.driving?-1:0}
      aria-disabled={p.driving} title="Abrir o Waze com o veículo parado, para orientação por voz" aria-label="Abrir a próxima empresa no Waze"
@@ -45,13 +40,16 @@ export function CrewTravelPanel(p:Props){
      <Navigation size={19} aria-hidden="true"/><span>Waze</span>
      <ExternalLink size={14} aria-hidden="true"/></a>}
    </div>
-   {p.gpsUnavailable&&<p className="crew-sheet-alert" role="status">
-    {p.gpsMessage||'Sinal GPS indisponível'}. Aguarde o sinal com o veículo parado.</p>}
+   {p.gpsUnavailable&&<div className="crew-gps-assist">
+    <p className="crew-sheet-alert" role="status">{p.gpsMessage||'Sinal GPS indisponível'}. Ao confirmar a chegada, verificaremos sua localização.</p>
+    <button type="button" className="horizon-route-action crew-gps-adjust" disabled={p.busy||p.driving}
+      onClick={p.onGpsFix}><LocateFixed size={16}/> Ajustar GPS</button>
+   </div>}
    {(p.directionVisible||p.roadVisible)&&<div className="horizon-map-legend" role="status"><span className={p.roadVisible?'road':'direction'} aria-hidden="true"/>{p.roadVisible?(p.approximateOrigin?'Percurso viário · origem aproximada':'Percurso viário calculado'):'Direção aproximada · linha reta'}</div>}
    {p.navigationError&&<p className="crew-sheet-note">{p.routingMessage|| (p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Não foi possível obter o percurso pelas ruas. Use o Waze com o veículo parado.')}</p>}
    {p.roadVisible&&p.onFitRoute&&<button className="horizon-route-action" type="button" disabled={p.driving} onClick={p.onFitRoute}><MapPin size={15}/> Ver percurso completo</button>}
    {p.navigationError&&p.onRetryRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy||p.routingBusy} onClick={p.onRetryRoute}>Tentar recalcular percurso</button>}
-   {p.error&&!p.gpsUnavailable&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
+   {p.error&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa encontrada</button>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}
     aria-controls={'crew-more-'+p.stopId} disabled={p.driving}

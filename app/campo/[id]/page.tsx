@@ -433,6 +433,7 @@ function CampoGuiadoSession({id}:{id:string}){
     fix=await gpsAccurateFix(fix);
     positionRef.current=fix;positionUpdatedAt.current=fix.timestamp||wallTime();setLastGpsAt(positionUpdatedAt.current);setPosition(fix);setGpsIssue(false);
    }
+   if(fix.speed!=null&&fix.speed>1.8&&fix.accuracy<=100)throw Error('Pare o veículo em segurança antes de registrar a chegada.');
    setArrivalPhase('saving');
    const result=await send<{id?:string;error?:string}>('/api/campo/visita',{action:'arrive',stop_id:stopId,...fix});
    if(!result.id||!/^[0-9a-f-]{36}$/i.test(result.id))throw Error('O servidor não confirmou o registro. Atualize sua jornada antes de tentar novamente.');
@@ -672,8 +673,9 @@ function CampoGuiadoSession({id}:{id:string}){
      <MapPin size={32} color="#fe7900"/>
      <h2 id="crew-arrive-title">Você chegou à empresa?</h2>
      <p>Confirme apenas em frente ao estabelecimento e com o veículo parado. A localização e o horário serão registrados.</p>
+     {gpsLowAccuracy&&<p className="crew-inline-info">O GPS está impreciso. Vamos tentar obter uma localização mais precisa antes de registrar sua chegada.</p>}
      {distance!==null&&distance>500&&<p className="crew-inline-error">O GPS indica {fmtDistance(distance)} em linha reta até a coordenada cadastrada. Confirme o endereço antes de continuar.</p>}
-     <button type="button" className="crew-primary" disabled={busy} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
+     <button type="button" className="crew-primary" disabled={busy||driving} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
      <button type="button" className="crew-subtle" onClick={()=>setArrivalDialog(false)}>VOLTAR AO MAPA</button>
     </section>
    </div>}
