@@ -36,17 +36,17 @@ export default function Agent(){
    if(!force&&Date.now()-fetchedAt.current<3000)return;
    fetchedAt.current=Date.now();
    controller?.abort();
-   const request=new AbortController();controller=request;
+   const request=new AbortController();controller=request;const timeout=window.setTimeout(()=>request.abort('timeout'),15000);
    void fetch('/api/rotas',{cache:'no-store',signal:request.signal}).then(async r=>{
     const d=await r.json();
     if(!r.ok)throw Error(d.error||'Não foi possível consultar suas rotas.');
     if(alive&&!request.signal.aborted){setRoutes(d.items||[]);setError('')}
    }).catch(e=>{
-    if(alive&&!request.signal.aborted){
+    if(alive&&(!request.signal.aborted||request.signal.reason==='timeout')){
      setRoutes([]);
-     setError(e instanceof Error?e.message:'Erro ao consultar rotas.');
+     setError(request.signal.reason==='timeout'?'A consulta demorou demais. Tente novamente.':e instanceof Error?e.message:'Erro ao consultar rotas.');
     }
-   }).finally(()=>{if(alive&&!request.signal.aborted)setLoading(false)});
+   }).finally(()=>{window.clearTimeout(timeout);if(alive&&(!request.signal.aborted||request.signal.reason==='timeout'))setLoading(false)});
   };
   const onResume=()=>{if(document.visibilityState==='visible')load()};
   load(true);

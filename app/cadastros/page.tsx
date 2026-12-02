@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {Portal} from '@/components/portal';
+import {normalizeCnpjSearch} from '@/lib/cadastro-search';
 import {
  ArrowRight,Building2,Check,CheckCircle2,ChevronLeft,ChevronRight,ClipboardCheck,
  Clock3,Copy,FileCheck2,Info,RefreshCw,Search,ShieldCheck,X
@@ -21,7 +22,7 @@ type Totals={pending:number;confirmed:number};
 type ListResponse={items:Company[];totals:Totals;hasMore:boolean;error?:string};
 const formatDate=(value:string|null)=>value
  ?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—';
-const formatCnpj=(value:string)=>String(value||'').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+const formatCnpj=(value:string)=>String(value||'').replace(/^([A-Za-z0-9]{2})([A-Za-z0-9]{3})([A-Za-z0-9]{3})([A-Za-z0-9]{4})(\d{2})$/,'$1.$2.$3/$4-$5');
 const fmt=(n:number)=>Number(n||0).toLocaleString('pt-BR');
 const companyName=(item:Company)=>item.trade_name||item.legal_name;
 
@@ -69,7 +70,7 @@ export default function Cadastros(){
     setTotals(d.totals||{pending:0,confirmed:0});
    }).catch(e=>{
     if(!alive||controller.signal.aborted)return;
-    setItems([]);setHasMore(false);
+    setItems([]);setHasMore(false);setTotals({pending:0,confirmed:0});
     setError(e instanceof Error?e.message:'Falha ao consultar os registros.');
    }).finally(()=>{if(alive)setLoading(false)});
   return()=>{alive=false;controller.abort()};
@@ -96,7 +97,7 @@ export default function Cadastros(){
  const clearSearch=()=>{setTerm('');setQuery('');setPage(1);resetReview()};
  const copyCnpj=async(item:Company)=>{
   try{
-   await navigator.clipboard.writeText(item.cnpj.replace(/\D/g,''));
+   await navigator.clipboard.writeText(normalizeCnpjSearch(item.cnpj));
    setCopied(item.id);
   }catch{setError('Não foi possível copiar o CNPJ neste dispositivo. Selecione o número manualmente.')}
  };
@@ -134,14 +135,14 @@ export default function Cadastros(){
     <button type="button" disabled={!canConfirm} aria-pressed={view==='pending'}
      className={'registration-stat'+(view==='pending'?' active':'')} onClick={()=>selectView('pending')}>
      <span className="registration-stat-heading"><Clock3 size={18}/> Na fila</span>
-     <strong>{roleReady?fmt(totals.pending):'—'}</strong>
+     <strong>{roleReady&&!error?fmt(totals.pending):'—'}</strong>
      <small>Empresas validadas aguardando confirmação</small>
      {canConfirm&&<span className="registration-stat-link">Conferir empresas <ArrowRight size={15}/></span>}
     </button>
     <button type="button" aria-pressed={view==='confirmed'}
      className={'registration-stat'+(view==='confirmed'?' active':'')} onClick={()=>selectView('confirmed')}>
      <span className="registration-stat-heading"><CheckCircle2 size={18}/> Confirmados</span>
-     <strong>{roleReady?fmt(totals.confirmed):'—'}</strong>
+     <strong>{roleReady&&!error?fmt(totals.confirmed):'—'}</strong>
      <small>Confirmados após verificação na base oficial</small>
      <span className="registration-stat-link">Consultar histórico <ArrowRight size={15}/></span>
     </button>
