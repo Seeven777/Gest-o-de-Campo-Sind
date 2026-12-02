@@ -30,3 +30,5 @@
 - Mapa do motorista: câmera local em modo navegação, zoom por precisão/velocidade/distância da próxima manobra; visão geral sob demanda e retorno explícito. Trajeto restante destacado apenas quando GPS corresponde à geometria; sem manobra inventada. Base clara e layout de retrato com mapa separado dos controles. Validar em dispositivo real parado; Waze permanece alternativa.
 
 - Integridade pré-piloto: registro de paradas usa transação serializada por agente/rota, com chave idempotente; pings de GPS rejeitam timestamp ausente, antigo (>45 s) ou futuro (>5 s), revalidam vínculo e perfil no update. Nenhum índice/migração adicional. A hora do dispositivo é informada pelo cliente; a validação não certifica coordenadas.
+
+- Acabamento visual: contraste explícito do menu Mais, alvos de toque de 44px, campos de 16px em dispositivos de toque, ajustes de espaçamento/central em tablet, estado acessível da navegação lateral. Smoke adiciona recortes de tablet 820×1180 e 1180×820 nos fluxos prioritários e verifica contraste do menu. Nenhuma regra de negócio ou banco alterados.

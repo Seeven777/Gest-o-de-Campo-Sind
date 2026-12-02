@@ -38,7 +38,8 @@ const cases=[
  ...['/cadastros','/configuracoes'].map(url=>['cadastro',url]),
  ...['/reembolsos','/configuracoes'].map(url=>['rh',url])
 ];
-const sizes=[{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900}];
+const sizes=[{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900},{name:'tablet-portrait',width:820,height:1180,tablet:true},{name:'tablet-landscape',width:1180,height:820,tablet:true}];
+const tabletCases=new Set(['/dashboard','/rotas','/campo/'+navigationRouteId,'/campo/'+draftRouteId,'/cadastros','/reembolsos','/configuracoes']);
 const output=path.resolve('browser-smoke-results');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true});
@@ -46,7 +47,8 @@ let checked=0;const failures=[];const observations=[];
 try{
  for(const size of sizes){
   for(const [role,url] of cases){
-   const context=await browser.newContext({viewport:{width:size.width,height:size.height},locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
+   if(size.tablet&&!tabletCases.has(url))continue;
+   const context=await browser.newContext({viewport:{width:size.width,height:size.height},hasTouch:!!size.tablet||size.name==='mobile',locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
    // Expense transitions below are simulated in this browser context only.
    const financeCase=role==='rh'&&url==='/reembolsos';
    let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
@@ -104,6 +106,14 @@ try{
      await attention.getByText('Produtividade de hoje',{exact:true}).click();
      await attention.getByText('Quantidade confirmada em 1 de 2 visitas.',{exact:true}).waitFor({state:'visible'});
      assert.equal(await attention.getByText('7',{exact:true}).count(),1);
+    }
+    if(role==='admin'&&url==='/dashboard'&&(size.name==='mobile'||size.name==='tablet-portrait')){
+     await page.getByRole('button',{name:'Abrir todas as funções'}).click();
+     const menu=page.getByRole('dialog',{name:'Áreas de trabalho'});
+     await menu.waitFor({state:'visible'});
+     const palette=await menu.evaluate(el=>({background:getComputedStyle(el).backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color}));
+     assert.equal(palette.background,'rgb(255, 255, 255)');assert.equal(palette.heading,'rgb(36, 33, 30)');
+     await menu.getByRole('button',{name:'Fechar',exact:true}).click();await menu.waitFor({state:'hidden'});
     }
     if(role==='admin'&&url==='/dashboard'){
      await page.getByRole('button',{name:'Buscar área de trabalho'}).click();
@@ -166,7 +176,7 @@ try{
     assert.ok(!/Application error: a client-side exception/i.test(title),'Erro de renderização');
     assert.deepEqual(errors,[],'Exceções JavaScript');
     const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,width:document.documentElement.scrollWidth}));
-    if(dimensions.width>dimensions.viewport+4)observations.push({key,overflow:dimensions.width-dimensions.viewport});
+    if(dimensions.width>dimensions.viewport+4){observations.push({key,overflow:dimensions.width-dimensions.viewport});if(size.tablet)assert.fail('Overflow horizontal no tablet: '+(dimensions.width-dimensions.viewport)+'px');}
     await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled',timeout:5000});
     checked++;console.log('BROWSER OK',key);
    }catch(e){failures.push({key,error:e instanceof Error?e.message:String(e),errors});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);}

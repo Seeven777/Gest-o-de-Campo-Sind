@@ -58,3 +58,43 @@
  .crew-root.crew-journey.crew-navigation-mode .horizon-map-legend{font-size:11px}.crew-root.crew-journey.crew-navigation-mode .crew-more-trigger{min-height:44px!important;padding:2px 12px!important}
 }
 @media(min-width:760px) and (min-height:560px){.crew-root.crew-journey.crew-navigation-mode>.crew-route-map{right:min(485px,50vw)!important}.crew-root.crew-journey.crew-navigation-mode .crew-instructions{max-width:calc(50vw - 22px)!important}}
+
+/* Acabamento pré-piloto: contraste consistente, toque confortável e tablet. */
+.app-shell:not(.journey-shell) .topbar-left{min-width:0;flex:1}
+.app-shell:not(.journey-shell) .topbar-right{flex:none;gap:8px}
+.app-shell:not(.journey-shell) .breadcrumbs{min-width:0;overflow:hidden;white-space:nowrap;max-width:100%}
+.app-shell:not(.journey-shell) .breadcrumbs b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.app-shell:not(.journey-shell) .breadcrumbs svg{flex:none}
+.app-shell:not(.journey-shell) .topbar .icon-btn{min-width:44px;min-height:44px;flex:none}
+.app-shell:not(.journey-shell) .dock-more-sheet{color:#24211e!important;background:#fff!important;border-color:#e5ded5!important}
+.app-shell:not(.journey-shell) .dock-more-heading h2{color:#24211e!important}
+.app-shell:not(.journey-shell) .dock-more-heading span{color:#a84b11!important}
+.app-shell:not(.journey-shell) .dock-more-group h3,.app-shell:not(.journey-shell) .dock-more-profile span{color:#625d56!important}
+.app-shell:not(.journey-shell) .dock-more-handle{background:#d6d0c8!important}
+.app-shell:not(.journey-shell) .dock-more-close{background:#f2efeb!important;color:#28231f!important}
+.app-shell:not(.journey-shell) .dock-more-link{background:#f7f5f2!important;color:#292622!important;border-color:#e5ded5!important;min-height:62px;min-width:0}
+.app-shell:not(.journey-shell) .dock-more-link>span:last-child{min-width:0;overflow-wrap:anywhere}
+.app-shell:not(.journey-shell) .dock-more-link-icon{background:#ebe6df!important;color:#a84b11!important}
+.app-shell:not(.journey-shell) .dock-more-link.active{background:#fff0e3!important;color:#8d3907!important;border-color:#edc4a5!important}
+.app-shell:not(.journey-shell) .dock-more-profile{border-color:#e5ded5!important}
+.app-shell:not(.journey-shell) .dock-more-profile button{background:#fff0e6!important;color:#a13e12!important}
+.app-shell:not(.journey-shell) .horizon-metric>strong,.app-shell:not(.journey-shell) .horizon-pulse strong,.app-shell:not(.journey-shell) .expense-stats strong{font-variant-numeric:tabular-nums}
+@media (min-width:760px) and (max-width:999px){
+ .app-shell:not(.journey-shell) .page-wrap{padding-inline:24px}
+ .app-shell:not(.journey-shell) .topbar{padding-inline:24px}
+ .app-shell:not(.journey-shell) .role-dock-track{max-width:720px;margin-inline:auto}
+ .app-shell:not(.journey-shell) .workspace-tabs-items{overflow-x:auto;flex-wrap:nowrap;overscroll-behavior-x:contain}
+ .app-shell:not(.journey-shell) .workspace-tab{flex:none;min-height:44px}
+ .app-shell:not(.journey-shell) .horizon-workspace{grid-template-columns:minmax(0,1fr)}
+ .app-shell:not(.journey-shell) .horizon-map-area{min-height:390px}
+}
+@media (pointer:coarse){
+ .app-shell:not(.journey-shell) :is(.button,.workspace-tab,.side-link){min-height:44px}
+ .app-shell:not(.journey-shell) :is(input.field,select.field,textarea.field){font-size:16px;min-height:46px}
+ .app-shell:not(.journey-shell) .tablewrap{overscroll-behavior-x:contain}
+}
+@media(max-width:520px){
+ .app-shell:not(.journey-shell) .topbar{padding-inline:12px}
+ .app-shell:not(.journey-shell) .topbar-right{gap:4px}
+ .app-shell:not(.journey-shell) .breadcrumbs{gap:5px;font-size:11px}
+}
