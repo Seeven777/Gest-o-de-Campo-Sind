@@ -216,6 +216,8 @@ function CampoGuiadoSession({id}:{id:string}){
  const wazeHandoffAt=useRef(0);
  // Travas imediatas: um segundo toque pode ocorrer antes do React aplicar busy.
  const visitMutation=useRef(false),photoUpload=useRef(false);
+ const pendingPhoto=useRef<{visitId:string;file:File}|null>(null);
+ const [retryPhotoVisit,setRetryPhotoVisit]=useState<string|null>(null);
  const cacheKey='sind-jornada-plan:'+id;
  async function reload(){
   const r=await fetch('/api/campo/'+encodeURIComponent(id),{cache:'no-store'});
@@ -255,6 +257,7 @@ function CampoGuiadoSession({id}:{id:string}){
  // Resume a checked-in visit before advancing to another company after reload.
  const current=ordered.find(x=>x.checkin_at&&!x.checkout_at)||ordered.find(x=>!x.checkout_at);
  const activeIndex=current?ordered.indexOf(current)+1:ordered.length;
+ const canRetryPhoto=!!current?.visit_id&&retryPhotoVisit===current.visit_id;
  const stage=!data?'loading':!current?'done':current.checkin_at?(current.has_photo?'questions':'photo'):!plan?'prepare':!started?'ready':'travel';
  const draftKey=stage==='questions'?visitDraftKey(data?.route.agent_id,id,current?.visit_id):null;
  const draftReady=!draftKey||hydratedDraft===draftKey;
@@ -459,31 +462,43 @@ function CampoGuiadoSession({id}:{id:string}){
    }
    if(fix.speed!=null&&fix.speed>1.8&&fix.accuracy<=100)throw Error('Pare o veículo em segurança antes de registrar a chegada.');
    setArrivalPhase('saving');
-   const result=await send<{id?:string;error?:string}>('/api/campo/visita',{action:'arrive',stop_id:stopId,...fix});
+   const result=await send<{id?:string;error?:string;has_photo?:boolean}>('/api/campo/visita',{action:'arrive',stop_id:stopId,...fix});
    if(!result.id||!/^[0-9a-f-]{36}$/i.test(result.id))throw Error('O servidor não confirmou o registro. Atualize sua jornada antes de tentar novamente.');
    // A API já confirmou o check-in. Atualize somente esta parada, sem novo GET bloqueante.
    const visitId=result.id;
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
-    stop.id===stopId?{...stop,visit_id:visitId,checkin_at:new Date().toISOString(),has_photo:false}:stop
+    stop.id===stopId?{...stop,visit_id:visitId,checkin_at:new Date().toISOString(),has_photo:result.has_photo===true}:stop
    )}:previous);
-   setNotice('Chegada registrada! Agora tire uma foto da fachada.');
+   setNotice(result.has_photo===true?'Chegada e fotografia já confirmadas. Continue o questionário.':'Chegada registrada! Agora tire uma foto da fachada.');
   }catch(e){if((e as GpsFailure)?.geoCode!==undefined)setGpsIssue(true);setError(e instanceof Error?e.message:'Não foi possível registrar a chegada.')}
   finally{visitMutation.current=false;setArrivalPhase(null);setBusy(false)}
  }
  async function uploadPhoto(file:File|undefined){
-  if(!file||!current?.visit_id||photoUpload.current)return;
+  if(!current?.visit_id||photoUpload.current)return;
+  const uploadedId=current.visit_id;
+  if(!file&&pendingPhoto.current?.visitId!==uploadedId)return;
   photoUpload.current=true;setPhotoBusy(true);setError('');setNotice('');
   try{
-   const jpeg=await compressedPhoto(file),form=new FormData();form.append('visit_id',current.visit_id);form.append('photo',jpeg);
-   const r=await fetch('/api/campo/foto',{method:'POST',body:form}),d=await apiResponse<{error?:string}>(r);
-   if(!r.ok)throw Error(d.error||'Não foi possível enviar a foto.');
-   // O upload confirmado é suficiente para liberar o questionário sem esperar outra consulta.
-   const uploadedId=current.visit_id;
+   // JPEG permanece apenas em memória desta tela e vinculado à visita atual.
+   if(file){const jpeg=await compressedPhoto(file);pendingPhoto.current={visitId:uploadedId,file:jpeg};setRetryPhotoVisit(uploadedId);}
+   const pending=pendingPhoto.current;
+   if(!pending||pending.visitId!==uploadedId)throw Error('Selecione uma fotografia da fachada.');
+   if(!navigator.onLine)throw Error('Sem conexão. A foto está nesta tela; tente enviar quando a internet voltar.');
+   const form=new FormData();form.append('visit_id',uploadedId);form.append('photo',pending.file);
+   const ctrl=new AbortController(),timer=window.setTimeout(()=>ctrl.abort(),35000);
+   try{
+    const r=await fetch('/api/campo/foto',{method:'POST',body:form,signal:ctrl.signal,cache:'no-store'});
+    const d=await apiResponse<{error?:string;ok?:boolean}>(r);
+    if(!r.ok||d.ok!==true)throw Error(d.error||'O servidor não confirmou o recebimento da foto.');
+   }finally{window.clearTimeout(timer)}
+   pendingPhoto.current=null;setRetryPhotoVisit(null);
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
     stop.visit_id===uploadedId?{...stop,has_photo:true}:stop
    )}:previous);
    setNotice('Foto recebida e protegida. Responda às perguntas para concluir.');
-  }catch(e){setError(e instanceof Error?e.message:'Erro no envio da fotografia.')}
+  }catch(e){
+   setError(e instanceof DOMException&&e.name==='AbortError'?'O envio demorou demais. Tente novamente para confirmar a mesma foto.':e instanceof Error?e.message:'Erro no envio da fotografia.');
+  }
   finally{photoUpload.current=false;setPhotoBusy(false)}
  }
  async function finish(){
@@ -640,6 +655,7 @@ function CampoGuiadoSession({id}:{id:string}){
        <small>{[current?.street,current?.street_number,current?.city].filter(Boolean).join(', ')}</small>
       </div>
       <p className="crew-photo-note">Mesmo que a empresa não seja localizada, fotografe o endereço visitado. Evite pessoas e documentos na imagem.</p>
+      {canRetryPhoto&&!photoBusy&&<p className="horizon-draft-status" role="status">Foto preparada nesta tela. Não feche ou recarregue antes de confirmar o envio.</p>}
       {error&&<p className="crew-inline-error" role="alert">{error}</p>}
       {notice&&<p className="crew-inline-info">{notice}</p>}
      </>}
@@ -680,11 +696,13 @@ function CampoGuiadoSession({id}:{id:string}){
      </>}
     </div>
     <footer className="crew-form-footer">
-     {stage==='photo'?<label className={'crew-primary crew-file-action'+(photoBusy?' crew-disabled':'')}>
-       <Camera size={21}/>{photoBusy?'ENVIANDO FOTO...':'ENVIAR FOTO'}
+     {stage==='photo'?<div className="horizon-photo-actions">
+      {canRetryPhoto&&<button type="button" className="crew-primary" disabled={photoBusy} onClick={()=>void uploadPhoto(undefined)}>{photoBusy?'ENVIANDO FOTO...':'TENTAR ENVIAR A MESMA FOTO'} <RotateCcw size={20}/></button>}
+      <label className={(canRetryPhoto?'horizon-photo-replace':'crew-primary crew-file-action')+(photoBusy?' crew-disabled':'')}>
+       <Camera size={21}/>{canRetryPhoto?'Tirar outra foto':photoBusy?'ENVIANDO FOTO...':'ENVIAR FOTO'}
        <input type="file" accept="image/*" capture="environment" disabled={photoBusy}
-        onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadPhoto(file)}}/>
-      </label>:
+        onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadPhoto(file)}}/>
+      </label></div>:
       <div className="crew-form-navigation">
        <button type="button" className="crew-primary" disabled={busy||!draftReady||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
         onClick={()=>void finish()}>{busy?'Enviando…':'Concluir visita'} <ArrowRight size={18}/></button>

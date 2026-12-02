@@ -48,9 +48,10 @@ export async function POST(req:Request){
    returning id
   ) select registered.id from registered join audited on true`,[stop,u.id,lat,lon,accuracy]);
   if(!rows.length){
-   const [existing]=await db().query(`select id from visits where stop_id=$1 and agent_id=$2
-    and checkin_at is not null and checkout_at is null order by created_at desc limit 1`,[stop,u.id]);
-   if(existing)return NextResponse.json({id:existing.id,already_registered:true},{headers:{'Cache-Control':'no-store'}});
+   const [existing]=await db().query(`select v.id,exists(select 1 from visit_evidence ev where ev.visit_id=v.id and ev.deleted_at is null and ev.expires_at>now()) as has_photo
+    from visits v where v.stop_id=$1 and v.agent_id=$2
+    and v.checkin_at is not null and v.checkout_at is null order by v.created_at desc limit 1`,[stop,u.id]);
+   if(existing)return NextResponse.json({id:existing.id,already_registered:true,has_photo:existing.has_photo===true},{headers:{'Cache-Control':'no-store'}});
    return fail('Esta parada já foi finalizada ou está indisponível. Atualize a jornada.',409);
   }
   return NextResponse.json({id:rows[0].id});

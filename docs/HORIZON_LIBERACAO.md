@@ -20,3 +20,5 @@
 - Configurações apresenta orientações de instalação e teste local de disponibilidade de recursos do dispositivo, sem solicitar permissões nem transmitir GPS.
 - Busca rápida (Ctrl/Cmd+K) lista somente as áreas do perfil; não é pesquisa global de registros. O aviso de rede usa o estado informado pelo navegador, não certifica conexão com o servidor.
 - CI mantém simulações de perda de rede e recuperação de rascunho; implantação de QA continua manual após aprovação do lote.
+
+- Recuperação de fotografia: JPEG temporário somente na memória da tela e vinculado à visita. Reenvio manual após falha ou timeout; sem cache persistente, fila em background ou alegação de envio sem confirmação do servidor. Repetição de chegada recupera o estado real de evidência.
