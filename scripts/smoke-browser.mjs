@@ -157,10 +157,13 @@ try{
      await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();
      await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
      await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,2);
-     await page.locator('input[type=file]').setInputFiles({name:'fachada-teste.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=','base64')});
+     // Generate a valid photo fixture with the same browser decoder used by the app.
+     const jpeg=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=240;const ctx=canvas.getContext('2d');ctx.fillStyle='#ddd';ctx.fillRect(0,0,320,240);ctx.fillStyle='#555';ctx.fillRect(50,50,220,160);ctx.fillStyle='#ff7900';ctx.fillRect(70,65,180,30);return canvas.toDataURL('image/jpeg',.85).split(',')[1]});
+     await page.locator('input[type=file]').setInputFiles({name:'fachada-teste.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
+     await page.getByText('Falha sintética de fotografia',{exact:true}).waitFor({state:'visible',timeout:15000}).catch(async e=>{throw Error('Foto não atingiu a API simulada: '+(await page.locator('.crew-form-panel').innerText()).slice(0,800)+'; '+e.message)});
      const retryPhoto=page.getByRole('button',{name:'TENTAR ENVIAR A MESMA FOTO'});await retryPhoto.waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,1);await retryPhoto.click();await page.getByRole('heading',{name:'Registrar visita',exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,2);
-     const q=page.locator('.horizon-question');for(let i=0;i<await q.count();i++){await q.nth(i).getByRole('button').first().click()}
-     await page.locator('#crew-workers').fill('7');await page.getByRole('button',{name:'Concluir visita'}).click();await page.getByText('VISITA ENVIADA!',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(finished,true);
+     const q=page.locator('.horizon-question');assert.equal(await q.count(),4);for(let i=0;i<await q.count();i++){await q.nth(i).locator('.navigator-answer').first().click();assert.equal(await q.nth(i).locator('input[type=radio]:checked').count(),1)}
+     await page.locator('#crew-workers').fill('7');const submit=page.getByRole('button',{name:'Concluir visita'});await submit.click();await page.getByText('VISITA ENVIADA!',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(finished,true);
     }
     if(url==='/campo/'+draftRouteId){
      await page.locator('#crew-workers').fill('7');
@@ -203,7 +206,7 @@ try{
     if(dimensions.width>dimensions.viewport+4){observations.push({key,overflow:dimensions.width-dimensions.viewport});if(size.tablet)assert.fail('Overflow horizontal no tablet: '+(dimensions.width-dimensions.viewport)+'px');}
     await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled',timeout:5000});
     checked++;console.log('BROWSER OK',key);
-   }catch(e){failures.push({key,error:e instanceof Error?e.message:String(e),errors});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);}
+   }catch(e){const diagnostic=navigationCase?{arrivalAttempts,photoAttempts,finished,screen:(await page.locator('body').innerText().catch(()=>'' )).slice(0,1200)}:undefined;failures.push({key,error:e instanceof Error?e.message:String(e),errors,diagnostic});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);if(diagnostic)console.error('DIAGNÓSTICO SINTÉTICO',JSON.stringify(diagnostic));await page.screenshot({path:path.join(output,key+'-failure.png'),animations:'disabled',timeout:5000}).catch(()=>{});}
    finally{await context.close();}
   }
  }
