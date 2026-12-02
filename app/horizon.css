@@ -123,5 +123,5 @@
  .app-shell:not(.journey-shell) .breadcrumbs{gap:5px;font-size:11px}
 }
 
-/* QA-only controls */
-.crew-qa-simulation-box{display:grid;gap:8px;border:1px dashed #cb9b56;background:#fff7e9;border-radius:12px;padding:12px;text-align:left}.crew-qa-simulation-box>strong{font-size:13px;color:#704b16}.crew-qa-simulation-box>p{font-size:12px;line-height:1.4;margin:0;color:#704b16}.crew-qa-simulation-box button{width:100%;min-height:44px}.crew-qa-simulation-label{padding:10px 12px;margin:0;background:#fff4df;border:1px solid #e6c18a;color:#704b16;border-radius:10px;font-size:12px;font-weight:700}
+/* Identificação de registros históricos de QA. */
+.crew-qa-simulation-label{padding:10px 12px;margin:0;background:#fff4df;border:1px solid #e6c18a;color:#704b16;border-radius:10px;font-size:12px;font-weight:700}

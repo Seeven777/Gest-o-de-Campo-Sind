@@ -3,7 +3,7 @@ const load=(path)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 test('repetição de check-in devolve visita existente em vez de duplicá-la',()=>{
  const src=load('app/api/campo/visita/route.ts');
  assert.match(src,/if\(existing\)return NextResponse\.json\(\{id:existing\.id,already_registered:true,simulated:existing\.simulated===true,has_photo:existing\.has_photo===true\}/);
- assert.match(src,/if\(existing&&Boolean\(existing\.simulated\)!==simulated\)return fail\([^;\n]+,409\)/);
+ assert.match(src,/if\(existing&&existing\.simulated===true\)return fail\([^;\n]+,409\)/);
 });
 test('repetição de conclusão devolve resultado anterior mesmo com rota encerrada',()=>{
  const src=load('app/api/campo/visita/route.ts');
