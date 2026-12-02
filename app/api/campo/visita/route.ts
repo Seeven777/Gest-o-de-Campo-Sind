@@ -1,4 +1,4 @@
-import {NextResponse} from 'next/server';import {currentIdentity} from '@/lib/access';import {db} from '@/lib/db';import {validWorkerCount} from '@/lib/field-discovery';
+import {NextResponse} from 'next/server';import {fieldSimulationAllowed} from '@/lib/field-simulation';import {currentIdentity} from '@/lib/access';import {db} from '@/lib/db';import {validWorkerCount} from '@/lib/field-discovery';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
@@ -26,9 +26,14 @@ export async function POST(req:Request){
  where s.id=$1 and r.agent_id=$2 and r.status in ('published','in_progress')`,[stop,u.id]);
  if(!assigned)return fail('Empresa não atribuída a uma rota ativa.',403);
  if(action==='arrive'){
+  const simulated=data.simulation===true;
+  if(simulated&&!fieldSimulationAllowed())return fail('Simulação indisponível neste ambiente.',403);
+  if(!simulated){
   if(typeof data.lat!=='number'||typeof data.lon!=='number'||typeof data.accuracy!=='number')return fail('Não recebemos uma posição GPS válida. Atualize sua localização e tente novamente.');
   const lat=data.lat,lon=data.lon,accuracy=data.accuracy;
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(lat===0&&lon===0)||!Number.isFinite(accuracy)||accuracy<0||accuracy>10000)return fail('Ative o GPS e tente confirmar novamente.');
+  }
+  const lat=simulated?null:data.lat,lon=simulated?null:data.lon,accuracy=simulated?null:data.accuracy;
   // A alteração condicional do status bloqueia a parada durante o check-in.
   // Duas solicitações concorrentes não podem registrar a mesma chegada.
   const rows=await db().query(`with claimed as (
@@ -40,22 +45,23 @@ export async function POST(req:Request){
    returning s.id
   ), registered as (
    insert into visits(stop_id,agent_id,checkin_at,checkin_position,accuracy_m)
-   select id,$2,now(),ST_SetSRID(ST_MakePoint($4,$3),4326)::geography,$5 from claimed
+   select id,$2,now(),case when $6::boolean then null else ST_SetSRID(ST_MakePoint($4::double precision,$3::double precision),4326)::geography end,$5::numeric from claimed
    returning id
   ), audited as (
    insert into audit_logs(actor_id,action,details)
-   select $2,'field.arrived',jsonb_build_object('stop_id',$1::uuid) from registered
+   select $2,'field.arrived',jsonb_build_object('stop_id',$1::uuid,'visit_id',registered.id,'simulated',$6::boolean) from registered
    returning id
-  ) select registered.id from registered join audited on true`,[stop,u.id,lat,lon,accuracy]).catch(e=>{console.error('[field.arrival]',(e as {code?:string}).code||'unknown');return null});
+  ) select registered.id from registered join audited on true`,[stop,u.id,lat,lon,accuracy,simulated]).catch(e=>{console.error('[field.arrival]',(e as {code?:string}).code||'unknown');return null});
   if(!rows)return fail('Não foi possível confirmar a chegada no servidor. Tente novamente; o registro anterior será recuperado se já existir.',503);
   if(!rows.length){
-   const [existing]=await db().query(`select v.id,exists(select 1 from visit_evidence ev where ev.visit_id=v.id and ev.deleted_at is null and ev.expires_at>now()) as has_photo
+   const [existing]=await db().query(`select v.id,exists(select 1 from audit_logs a where a.actor_id=v.agent_id and a.action='field.arrived' and a.details->>'visit_id'=v.id::text and a.details->>'simulated'='true') as simulated,exists(select 1 from visit_evidence ev where ev.visit_id=v.id and ev.deleted_at is null and ev.expires_at>now()) as has_photo
     from visits v where v.stop_id=$1 and v.agent_id=$2
     and v.checkin_at is not null and v.checkout_at is null order by v.created_at desc limit 1`,[stop,u.id]);
-   if(existing)return NextResponse.json({id:existing.id,already_registered:true,has_photo:existing.has_photo===true},{headers:{'Cache-Control':'no-store'}});
+   if(existing&&Boolean(existing.simulated)!==simulated)return fail('Esta parada já possui um registro de outro tipo. Atualize a jornada para continuar o registro existente.',409);
+   if(existing)return NextResponse.json({id:existing.id,already_registered:true,simulated:existing.simulated===true,has_photo:existing.has_photo===true},{headers:{'Cache-Control':'no-store'}});
    return fail('Esta parada já foi finalizada ou está indisponível. Atualize a jornada.',409);
   }
-  return NextResponse.json({id:rows[0].id});
+  return NextResponse.json({id:rows[0].id,simulated},{headers:{'Cache-Control':'no-store'}});
  }
  const visit=String(data.visit_id||'');
  if(!uuid.test(visit))return fail('Visita inválida.');
@@ -77,7 +83,7 @@ export async function POST(req:Request){
  const [,rows]=await sql.transaction([
   sql.query(`select r.id from routes r join route_stops s on s.route_id=r.id where s.id=$1 and r.agent_id=$2 for update of r`,[stop,u.id]),
   sql.query(`with completed as (
-   update visits set checkout_at=now(),result=$4,notes=$5,operating_status=$6,
+   update visits set checkout_at=now(),result=$4,notes=case when exists(select 1 from audit_logs a where a.actor_id=$3 and a.action='field.arrived' and a.details->>'visit_id'=$1::uuid::text and a.details->>'simulated'='true') then '[SIMULAÇÃO QA] '||$5::text else $5::text end,operating_status=$6,
     signage_status=$7,regularity_note=$8,address_match=$9,pet_activity_match=$10,
     worker_count=$11,form_submitted_at=now(),review_status='pending',reviewed_at=null,reviewed_by=null,review_notes=null
    where id=$1 and stop_id=$2 and agent_id=$3 and checkout_at is null and checkin_at is not null

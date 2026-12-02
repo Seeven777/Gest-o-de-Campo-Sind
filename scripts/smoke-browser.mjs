@@ -54,7 +54,7 @@ try{
    let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
    const financeActions=[];
    const navigationCase=role==='agent'&&url==='/campo/'+navigationRouteId;
-   const arrivalVisitId='00000000-0000-4000-8000-000000000009';let arrivalAttempts=0,photoAttempts=0,finished=false;
+   const arrivalVisitId='00000000-0000-4000-8000-000000000009';let arrivalAttempts=0,photoAttempts=0,finished=false;const simulationCase=navigationCase&&!!size.tablet;
    if(navigationCase){
     await context.grantPermissions(['geolocation'],{origin});await context.setGeolocation({latitude:-23.55,longitude:-46.63,accuracy:10});
     await context.addInitScript(({routeId,plan,stop})=>{
@@ -88,6 +88,7 @@ try{
     if(navigationCase&&u.pathname==='/api/campo/visita'&&request.method()==='POST'){
      const d=request.postDataJSON();
      if(d.action==='arrive'&&d.stop_id===stopId&&typeof d.accuracy==='number'&&d.accuracy<=500){arrivalAttempts++;if(arrivalAttempts===1){await route.fulfill({status:503,json:{error:'Falha sintética de chegada'}});return;}await route.fulfill({json:{id:arrivalVisitId}});return;}
+     if(d.action==='arrive'&&simulationCase&&d.simulation===true&&d.stop_id===stopId&&d.lat===undefined&&d.lon===undefined&&d.accuracy===undefined){arrivalAttempts++;await route.fulfill({json:{id:arrivalVisitId,simulated:true}});return;}
      if(d.action==='finish'&&d.visit_id===arrivalVisitId&&d.worker_count===7){finished=true;await route.fulfill({json:{ok:true,route_completed:true}});return;}
      await route.fulfill({status:400,json:{error:'Visita sintética inválida'}});return;
     }
@@ -98,7 +99,7 @@ try{
     if(u.pathname==='/api/configuracoes'){await route.fulfill({json:{profile:user,administrator:role==='admin',company_count:0,auth_provider:'QA'}});return;}
     if(u.pathname==='/api/rotas'){await route.fulfill({json:{items:role==='agent'?[mockRoute]:[]}});return;}
     if(u.pathname==='/api/access-requests'&&role==='public'){await route.fulfill({status:401,json:{error:'Sem sessão'}});return;}
-    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId){await route.fulfill({json:{...fixtures[u.pathname],presence:{active:true,last_seen_at:new Date().toISOString()}}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId){await route.fulfill({json:{...fixtures[u.pathname],simulation_allowed:simulationCase,presence:{active:true,last_seen_at:new Date().toISOString()}}});return;}
     await route.fulfill({json:fixtures[u.pathname]||{items:[],hasMore:false}});
    });
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -154,9 +155,13 @@ try{
      await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();await page.getByRole('button',{name:'Mais opções',exact:true}).click();
      await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
-     await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();
-     await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
-     await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,2);
+     await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});
+     const sim=confirm.getByRole('button',{name:'Simular chegada (QA)',exact:true});
+     if(simulationCase){await sim.click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});await page.getByText('SIMULAÇÃO QA · Registro de teste, sem GPS real.',{exact:true}).waitFor({state:'visible'});assert.equal(arrivalAttempts,1)}else{
+      assert.equal(await sim.count(),0);await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();
+      await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
+      await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,2);
+     }
      // Generate a valid photo fixture with the same browser decoder used by the app.
      const jpeg=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=240;const ctx=canvas.getContext('2d');ctx.fillStyle='#ddd';ctx.fillRect(0,0,320,240);ctx.fillStyle='#555';ctx.fillRect(50,50,220,160);ctx.fillStyle='#ff7900';ctx.fillRect(70,65,180,30);return canvas.toDataURL('image/jpeg',.85).split(',')[1]});
      await page.locator('input[type=file]').setInputFiles({name:'fachada-teste.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
