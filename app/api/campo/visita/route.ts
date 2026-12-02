@@ -28,7 +28,7 @@ export async function POST(req:Request){
  if(action==='arrive'){
   if(typeof data.lat!=='number'||typeof data.lon!=='number'||typeof data.accuracy!=='number')return fail('Não recebemos uma posição GPS válida. Atualize sua localização e tente novamente.');
   const lat=data.lat,lon=data.lon,accuracy=data.accuracy;
-  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||!Number.isFinite(accuracy)||accuracy<0||accuracy>10000)return fail('Ative o GPS e tente confirmar novamente.');
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(lat===0&&lon===0)||!Number.isFinite(accuracy)||accuracy<0||accuracy>10000)return fail('Ative o GPS e tente confirmar novamente.');
   // A alteração condicional do status bloqueia a parada durante o check-in.
   // Duas solicitações concorrentes não podem registrar a mesma chegada.
   const rows=await db().query(`with claimed as (
@@ -46,7 +46,8 @@ export async function POST(req:Request){
    insert into audit_logs(actor_id,action,details)
    select $2,'field.arrived',jsonb_build_object('stop_id',$1::uuid) from registered
    returning id
-  ) select registered.id from registered join audited on true`,[stop,u.id,lat,lon,accuracy]);
+  ) select registered.id from registered join audited on true`,[stop,u.id,lat,lon,accuracy]).catch(e=>{console.error('[field.arrival]',(e as {code?:string}).code||'unknown');return null});
+  if(!rows)return fail('Não foi possível confirmar a chegada no servidor. Tente novamente; o registro anterior será recuperado se já existir.',503);
   if(!rows.length){
    const [existing]=await db().query(`select v.id,exists(select 1 from visit_evidence ev where ev.visit_id=v.id and ev.deleted_at is null and ev.expires_at>now()) as has_photo
     from visits v where v.stop_id=$1 and v.agent_id=$2

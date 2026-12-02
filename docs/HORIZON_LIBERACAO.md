@@ -34,3 +34,5 @@
 - Acabamento visual: contraste explícito do menu Mais, alvos de toque de 44px, campos de 16px em dispositivos de toque, ajustes de espaçamento/central em tablet, estado acessível da navegação lateral. Smoke adiciona recortes de tablet 820×1180 e 1180×820 nos fluxos prioritários e verifica contraste do menu. Nenhuma regra de negócio ou banco alterados.
 
 - Revisão de UX após teste do usuário: mapa integral em todos os formatos e painel flutuante em três níveis (compacto, detalhes e ações). Botão/gesto na alça; compacta automaticamente em movimento. Chegada e avisos permanecem visíveis; Waze/GPS/demais ações sob demanda; visão geral fecha detalhes e oferece retorno direto à navegação. Sem alteração das regras de negócio.
+
+- Chegada: mantém a exigência de GPS suficientemente preciso na interface e distingue falhas de localização de registro; retorna à confirmação para tentativa novamente. Smoke percorre chegada com erro transitório e retry, fotografia simulada com erro/reenvio e envio da visita, usando exclusivamente fixtures e GPS simulado. Não constitui teste real de dispositivo, banco ou Blob.

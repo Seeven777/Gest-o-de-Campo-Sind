@@ -54,6 +54,7 @@ try{
    let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
    const financeActions=[];
    const navigationCase=role==='agent'&&url==='/campo/'+navigationRouteId;
+   const arrivalVisitId='00000000-0000-4000-8000-000000000009';let arrivalAttempts=0,photoAttempts=0,finished=false;
    if(navigationCase){
     await context.grantPermissions(['geolocation'],{origin});await context.setGeolocation({latitude:-23.55,longitude:-46.63,accuracy:10});
     await context.addInitScript(({routeId,plan,stop})=>{
@@ -84,6 +85,13 @@ try{
     }
     if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId+'/trecho'&&request.method()==='POST'){await route.fulfill({json:{geometry:{type:'LineString',coordinates:[[-46.63,-23.55],[-46.63,-23.5443],[-46.63,-23.10]]},steps:[{instruction:'Conversão de teste',type:0,distance_m:634,duration_s:60,at:[-46.63,-23.5443],route_index:1}],distance_m:50000,duration_s:3600,estimated:true}});return;}
     if(navigationCase&&u.pathname==='/api/campo/localizacao'&&request.method()==='POST'){await route.fulfill({json:{active:true}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/visita'&&request.method()==='POST'){
+     const d=request.postDataJSON();
+     if(d.action==='arrive'&&d.stop_id===stopId&&typeof d.accuracy==='number'&&d.accuracy<=500){arrivalAttempts++;if(arrivalAttempts===1){await route.fulfill({status:503,json:{error:'Falha sintética de chegada'}});return;}await route.fulfill({json:{id:arrivalVisitId}});return;}
+     if(d.action==='finish'&&d.visit_id===arrivalVisitId&&d.worker_count===7){finished=true;await route.fulfill({json:{ok:true,route_completed:true}});return;}
+     await route.fulfill({status:400,json:{error:'Visita sintética inválida'}});return;
+    }
+    if(navigationCase&&u.pathname==='/api/campo/foto'&&request.method()==='POST'){photoAttempts++;await route.fulfill(photoAttempts===1?{status:503,json:{error:'Falha sintética de fotografia'}}:{json:{ok:true}});return;}
     if(request.method()!=='GET'){await route.fulfill({status:403,json:{error:'Mutação bloqueada no teste sintético'}});return;}
     const user={id:'00000000-0000-4000-8000-000000000010',name:'Usuário QA',email:'qa@example.invalid',role};
     if(u.pathname==='/api/me'){await route.fulfill(role==='public'?{status:401,json:{error:'Sem sessão'}}:{json:{user}});return;}
@@ -146,6 +154,13 @@ try{
      await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();await page.getByRole('button',{name:'Mais opções',exact:true}).click();
      await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
+     await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();
+     await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
+     await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,2);
+     await page.locator('input[type=file]').setInputFiles({name:'fachada-teste.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=','base64')});
+     const retryPhoto=page.getByRole('button',{name:'TENTAR ENVIAR A MESMA FOTO'});await retryPhoto.waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,1);await retryPhoto.click();await page.getByRole('heading',{name:'Registrar visita',exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,2);
+     const q=page.locator('.horizon-question');for(let i=0;i<await q.count();i++){await q.nth(i).getByRole('button').first().click()}
+     await page.locator('#crew-workers').fill('7');await page.getByRole('button',{name:'Concluir visita'}).click();await page.getByText('VISITA ENVIADA!',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(finished,true);
     }
     if(url==='/campo/'+draftRouteId){
      await page.locator('#crew-workers').fill('7');
