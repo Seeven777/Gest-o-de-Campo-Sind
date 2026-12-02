@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useParams,useRouter} from 'next/navigation';
 import {Portal} from '@/components/portal';
 import {ConnectionNotice} from '@/components/connection-notice';
+import {canTransmitGps} from '@/lib/operation-pacing';
 import {parseWorkerAnswer} from '@/lib/field-discovery';
 import {decodeVisitDraft,visitDraftKey} from '@/lib/visit-draft';
 import {hasUsableAddress,hasCoordinates,addressOnlyPlan} from '@/lib/horizon-field';
@@ -68,7 +69,7 @@ async function apiResponse<T extends {error?:string}>(response:Response):Promise
  catch{throw Error('A resposta do servidor foi inválida (HTTP '+response.status+'). Tente novamente.')}
 }
 const send=async<T extends {error?:string}={error?:string;ok?:boolean}>(path:string,body:unknown):Promise<T>=>{
- const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(35000)});
  const data=await apiResponse<T>(r);
  if(!r.ok)throw Error(data.error||'Não foi possível concluir a operação.');return data;
 };
@@ -213,7 +214,7 @@ function CampoGuiadoSession({id}:{id:string}){
  const [rerouteToken,setRerouteToken]=useState(0),[fitToken,setFitToken]=useState(0);
  const rerouteGate=useRef({key:'',first:0,last:0,samples:0});
  const sentAt=useRef(0),positionRef=useRef<CurrentPosition|null>(null),positionUpdatedAt=useRef(0);
- const wazeHandoffAt=useRef(0);
+ const wazeHandoffAt=useRef(0),gpsPingFlight=useRef(false);
  // Travas imediatas: um segundo toque pode ocorrer antes do React aplicar busy.
  const visitMutation=useRef(false),photoUpload=useRef(false);
  const pendingPhoto=useRef<{visitId:string;file:File}|null>(null);
@@ -309,6 +310,7 @@ function CampoGuiadoSession({id}:{id:string}){
   if(stage!=='travel'||!started||!currentStopId||!target||!havePosition||!routeOriginReady){setLegBusy(false);return}
   const p=positionRef.current;
   if(!p)return;
+  if(!navigator.onLine){setLegBusy(false);setLegError('Sem conexão. Use o percurso disponível ou tente recalcular quando a internet voltar.');return;}
   const ctrl=new AbortController();
   let alive=true;
   setLeg(null);setLegError('');setLegBusy(true);
@@ -387,7 +389,10 @@ function CampoGuiadoSession({id}:{id:string}){
    positionRef.current=fix;positionUpdatedAt.current=fix.timestamp||Date.now();
    setLastGpsAt(positionUpdatedAt.current);setPosition(fix);setGpsIssue(false);
    setNotice('Sinal GPS atualizado. Confirme a chegada somente na empresa, com o veículo parado.');
-   void send('/api/campo/localizacao',{action:'ping',route_id:id,...fix}).catch(()=>{});
+   if(navigator.onLine&&canTransmitGps(fix.timestamp,wallTime())&&!gpsPingFlight.current){
+    gpsPingFlight.current=true;sentAt.current=wallTime();
+    void send('/api/campo/localizacao',{action:'ping',route_id:id,...fix}).catch(()=>{}).finally(()=>{gpsPingFlight.current=false});
+   }
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível melhorar o GPS.');}
   finally{setBusy(false)}
  }
@@ -400,12 +405,18 @@ function CampoGuiadoSession({id}:{id:string}){
  useEffect(()=>{
   if(!started||!navigator.geolocation)return;
   let watch:number|undefined,alive=true;
+  const transmit=(p:CurrentPosition)=>{
+   const now=Date.now();
+   if(!alive||document.visibilityState!=='visible'||!navigator.onLine||gpsPingFlight.current||now-sentAt.current<20000||!canTransmitGps(p.timestamp,now))return;
+   gpsPingFlight.current=true;sentAt.current=now;
+   void send('/api/campo/localizacao',{action:'ping',route_id:id,...p})
+    .catch(e=>{if(alive)setError(e instanceof Error?e.message:'GPS desconectado.')})
+    .finally(()=>{gpsPingFlight.current=false});
+  };
   const ping=(p:CurrentPosition)=>{
    positionRef.current=p;positionUpdatedAt.current=p.timestamp||Date.now();rememberGps(p);setLastGpsAt(positionUpdatedAt.current);setPosition(p);setGpsIssue(false);
    setError(old=>/GPS|localizaç|permissão|navegador/i.test(old)?'':old);
-   if(Date.now()-sentAt.current<20000)return;
-   sentAt.current=Date.now();
-   void send('/api/campo/localizacao',{action:'ping',route_id:id,...p}).catch(e=>setError(e instanceof Error?e.message:'GPS desconectado.'));
+   transmit(p);
   };
   const resume=()=>{
    if(document.visibilityState==='visible'&&watch===undefined){
@@ -429,12 +440,10 @@ function CampoGuiadoSession({id}:{id:string}){
    }
   };
   resume();document.addEventListener('visibilitychange',resume);
-  const heartbeat=window.setInterval(()=>{
-   if(document.visibilityState!=='visible'||!positionRef.current||Date.now()-sentAt.current<18000)return;
-   sentAt.current=Date.now();
-   void send('/api/campo/localizacao',{action:'ping',route_id:id,...positionRef.current}).catch(()=>{});
-  },25000);
-  return()=>{alive=false;document.removeEventListener('visibilitychange',resume);window.clearInterval(heartbeat);if(watch!==undefined)navigator.geolocation.clearWatch(watch)};
+  const heartbeat=window.setInterval(()=>{if(positionRef.current)transmit(positionRef.current)},25000);
+  const reconnect=()=>{if(document.visibilityState==='visible'){if(positionRef.current)transmit(positionRef.current);resume();}};
+  window.addEventListener('online',reconnect);
+  return()=>{alive=false;document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',reconnect);window.clearInterval(heartbeat);if(watch!==undefined)navigator.geolocation.clearWatch(watch)};
  },[started,id,gpsRestart]);
  useEffect(()=>{
   if(!started)return;

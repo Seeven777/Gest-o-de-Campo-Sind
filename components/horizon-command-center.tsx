@@ -5,6 +5,7 @@ import {Activity,ArrowRight,Building2,CheckCircle2,Clock3,MapPin,Navigation,Refr
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
 import {hasCoordinates} from '@/lib/horizon-field';
 import {OperationalAttention,type OperationalStats} from '@/components/operational-attention';
+import {centralPollDelay} from '@/lib/operation-pacing';
 type RouteRow={id:string;route_date:string;status:string;name:string;agent:string;total:number;completed:number;missing:number;city:string};
 type Agent={id:string;route_id:string;name:string;last_seen_at:string;lat:number;lon:number;accuracy_m:number|null};
 type EventRow={kind:string;id:string;at:string;title:string;detail:string;route_id:string|null};
@@ -19,15 +20,16 @@ export function HorizonCommandCenter(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[error,setError]=useState(''),[tick,setTick]=useState(0),[filter,setFilter]=useState('all'),[query,setQuery]=useState(''),[selected,setSelected]=useState<string|null>(null);
  const [details,setDetails]=useState<{id:string;stops:Stop[]}|null>(null),[detailError,setDetailError]=useState('');
  useEffect(()=>{
-  let active=true;let controller:AbortController|null=null;let pending=false;
-  const load=()=>{if(!active||pending||document.visibilityState==='hidden')return;pending=true;controller=new AbortController();
+  let active=true;let controller:AbortController|null=null;let pending=false;let timer:number|undefined;let delay=30000,failures=0;
+  const schedule=()=>{window.clearTimeout(timer);if(active)timer=window.setTimeout(load,delay)};
+  const load=()=>{if(!active||pending)return;window.clearTimeout(timer);if(document.visibilityState==='hidden'||!navigator.onLine){schedule();return;}pending=true;controller=new AbortController();
    const request=controller,deadline=window.setTimeout(()=>request.abort(),15000);
    void fetch('/api/horizon',{cache:'no-store',signal:request.signal}).then(async r=>{
     if(r.status===401||r.status===403){if(active){setSnapshot(null);setDetails(null);setSelected(null)}throw Error('Acesso à central não autorizado.');}
-    const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar a central.');if(active){setSnapshot(d);setError('')}
-   }).catch(e=>{if(active)setError(request.signal.aborted?'A consulta demorou demais.':e instanceof Error?e.message:'Central indisponível')}).finally(()=>{window.clearTimeout(deadline);pending=false});
-  };load();const timer=window.setInterval(load,30000);document.addEventListener('visibilitychange',load);window.addEventListener('online',load);
-  return()=>{active=false;controller?.abort();window.clearInterval(timer);document.removeEventListener('visibilitychange',load);window.removeEventListener('online',load)};
+    const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar a central.');if(active){setSnapshot(d);setError('');failures=0;delay=centralPollDelay(Number(d.stats?.active_routes||0),0,Number(d.agents?.length||0));}
+   }).catch(e=>{if(active){failures++;delay=centralPollDelay(0,failures,0);setError(request.signal.aborted?'A consulta demorou demais.':e instanceof Error?e.message:'Central indisponível')}}).finally(()=>{window.clearTimeout(deadline);pending=false;schedule()});
+  };load();document.addEventListener('visibilitychange',load);window.addEventListener('online',load);
+  return()=>{active=false;controller?.abort();window.clearTimeout(timer);document.removeEventListener('visibilitychange',load);window.removeEventListener('online',load)};
  },[tick]);
  useEffect(()=>{
   if(!selected)return;
@@ -47,7 +49,7 @@ export function HorizonCommandCenter(){
  const currentAgent=visibleAgents[0];
  const n=(v:number|undefined)=>v===undefined?'—':fmt(v);
  return <section className="horizon-command" aria-label="Operação atual">
-  <div className="horizon-livebar"><div><span className="horizon-live-icon"><Activity size={19}/></span><div><strong>Operação atual</strong><small>{error?'Última consulta falhou':snapshot?'Atualizado às '+clock(snapshot.updated_at)+' · a cada 30 s':'Consultando dados da central'}</small></div></div><button type="button" className="horizon-refresh" onClick={()=>setTick(v=>v+1)} aria-label="Atualizar operação"><RefreshCw size={17}/></button></div>
+  <div className="horizon-livebar"><div><span className="horizon-live-icon"><Activity size={19}/></span><div><strong>Operação atual</strong><small>{error?'Última consulta falhou':snapshot?'Atualizado às '+clock(snapshot.updated_at)+' · a cada '+((snapshot.stats.active_routes>0||snapshot.agents.length>0)?'30':'60')+' s':'Consultando dados da central'}</small></div></div><button type="button" className="horizon-refresh" onClick={()=>setTick(v=>v+1)} aria-label="Atualizar operação"><RefreshCw size={17}/></button></div>
   {error&&<p className="horizon-error" role="alert">{error}. Os dados anteriores podem estar desatualizados.</p>}
   <div className="horizon-pulse"><div><Navigation size={17}/><span>GPS recente</span><strong>{error?'—':n(snapshot?.agents.length)}</strong></div><div><Route size={17}/><span>Rotas em andamento</span><strong>{n(snapshot?.stats.active_routes)}</strong></div><Link href="/visitas"><CheckCircle2 size={17}/><span>Visitas hoje</span><strong>{n(snapshot?.stats.visits_today)}</strong></Link><Link href="/validacoes"><AlertTriangle size={17}/><span>Para validar</span><strong>{n(snapshot?.stats.review_pending)}</strong></Link></div>
   <OperationalAttention stats={snapshot?.stats} stale={!!error}/>
