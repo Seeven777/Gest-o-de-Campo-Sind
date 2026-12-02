@@ -52,7 +52,7 @@ export function CrewTravelPanel(p:Props){
    {p.error&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    <div className="horizon-travel-secondary">
     {!p.following&&p.onFollowRoute?<button className="horizon-route-action" type="button" disabled={p.driving||p.busy} onClick={p.onFollowRoute}><LocateFixed size={17}/> Voltar à navegação</button>:p.roadVisible&&p.onFitRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy} onClick={p.onFitRoute}><MapPin size={17}/> Ver percurso completo</button>}
-    <button type="button" className="crew-add-company" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa</button>
+    <button type="button" className="crew-add-company" aria-label="Adicionar empresa encontrada" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa</button>
    </div>
    <button type="button" className="crew-more-trigger" aria-expanded={expanded&&!p.driving}
     aria-controls={'crew-more-'+p.stopId} disabled={p.driving}

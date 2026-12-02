@@ -120,6 +120,7 @@ try{
      await page.getByText('Conversão de teste',{exact:true}).waitFor({state:'visible',timeout:15000});
      await page.waitForFunction(()=>window.__mapCalls.some(x=>x.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01));
      const arrival=page.getByRole('button',{name:'Cheguei ao local',exact:true});await arrival.waitFor({state:'visible'});
+     const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
      if(size.name==='mobile'){
       const mapBox=await page.locator('.crew-route-map').boundingBox(),sheet=await page.locator('.crew-bottom-sheet').boundingBox();assert.ok(mapBox&&sheet&&mapBox.height>=90&&mapBox.y+mapBox.height<=sheet.y+3,'Mapa encoberto pelo painel');
      }
