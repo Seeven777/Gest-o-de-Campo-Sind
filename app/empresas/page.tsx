@@ -13,16 +13,16 @@ export default function Empresas(){
  const [identity,setIdentity]=useState<{id:string;name:string}|null>(null),[identityCnpj,setIdentityCnpj]=useState(''),[identityBusy,setIdentityBusy]=useState(false),[identityError,setIdentityError]=useState('');
  const [items,setItems]=useState<Company[]>([]),[city,setCity]=useState(''),[cnae,setCnae]=useState(''),[status,setStatus]=useState('');
  const [filters,setFilters]=useState({city:'',cnae:'',status:''}),[term,setTerm]=useState(''),[q,setQ]=useState('');
- const [advanced,setAdvanced]=useState(false),[page,setPage]=useState(1),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[canImport,setCanImport]=useState(false);
+ const [advanced,setAdvanced]=useState(false),[page,setPage]=useState(1),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[canImport,setCanImport]=useState(false),[retry,setRetry]=useState(0);
  useEffect(()=>{
-  let active=true;setLoading(true);
-  fetch('/api/companies?'+new URLSearchParams({q,page:String(page),...filters}),{cache:'no-store'})
+  let active=true;setLoading(true);setError('');setItems([]);setMore(false);
+  fetch('/api/companies?'+new URLSearchParams({q,page:String(page),...filters}),{cache:'no-store',signal:AbortSignal.timeout(15000)})
    .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar empresas.');return d;})
    .then(d=>{if(active){setItems(d.items||[]);setMore(Boolean(d.hasMore));setError('')}})
    .catch(e=>{if(active){setItems([]);setMore(false);setError(e instanceof Error?e.message:'Falha ao consultar empresas.')}})
    .finally(()=>{if(active)setLoading(false)});
   return()=>{active=false};
- },[q,page,filters]);
+ },[q,page,filters,retry]);
  useEffect(()=>{let alive=true;fetch('/api/me',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(alive)setCanImport(['admin','supervisor'].includes(d?.user?.role))}).catch(()=>{if(alive)setCanImport(false)});return()=>{alive=false}},[]);
  async function confirmIdentity(e:FormEvent){e.preventDefault();if(!identity||identityBusy)return;setIdentityBusy(true);setIdentityError('');try{const r=await fetch('/api/companies/identity',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:identity.id,cnpj:identityCnpj})});const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao confirmar CNPJ.');setItems(old=>old.map(x=>x.id===identity.id?{...x,cnpj:d.cnpj}:x));setIdentity(null);setIdentityCnpj('');}catch(e){setIdentityError(e instanceof Error?e.message:'Falha na confirmação.')}finally{setIdentityBusy(false)}}
  const apply=(e:FormEvent)=>{e.preventDefault();setPage(1);setQ(term);setFilters({city,cnae,status})};
@@ -52,8 +52,8 @@ export default function Empresas(){
      <button className="button secondary" type="submit">Aplicar filtros</button>
     </div>}
    </form>
-   <p className="ops-results-caption" aria-live="polite">{loading?'Consultando empresas...':items.length+' empresas nesta página'}{hasFilters?' · Filtros aplicados':''}</p>
-   {error&&<p className="error" role="alert">{error}</p>}
+   <p className="ops-results-caption" aria-live="polite">{loading?'Consultando empresas...':error?'Consulta indisponível':items.length+' empresas nesta página'}{hasFilters?' · Filtros aplicados':''}</p>
+   {error&&<div className="error" role="alert">{error} <button type="button" className="button secondary" disabled={loading} onClick={()=>setRetry(n=>n+1)}>Tentar novamente</button></div>}
    <div className="tablewrap ops-company-table"><table><thead><tr><th>Empresa</th><th className="ops-detail-cell">CNPJ</th><th>Município</th><th>Campo</th><th className="ops-detail-cell">Cadastro sindical</th></tr></thead>
     <tbody>{items.map(e=><tr key={e.id}>
      <td><strong>{e.trade_name||e.legal_name}</strong>{e.trade_name&&<small style={{display:'block'}}>{e.legal_name}</small>}{!e.cnpj&&canImport&&<button type="button" className="button secondary" style={{marginTop:7}} onClick={()=>{setIdentity({id:e.id,name:e.trade_name||e.legal_name});setIdentityCnpj('');setIdentityError('')}}>Identificar CNPJ</button>}<details className="ops-mobile-details"><summary>Ver CNPJ e cadastro</summary><p>CNPJ: {pretty(e.cnpj)}</p><p>Cadastro: {e.registration_state==='confirmed'?'Confirmado':e.registration_state==='unavailable'?'Conferência indisponível':'Não confirmado'}</p></details></td>
@@ -61,7 +61,7 @@ export default function Empresas(){
      <td><span className={'pill'+(e.field_status==='validated'?'':' warn')}>{statusNames[e.field_status]||e.field_status}</span></td>
      <td className="ops-detail-cell">{e.registration_state==='confirmed'?<span className="pill"><ShieldCheck size={14}/> Confirmado</span>:e.registration_state==='unavailable'?<span className="muted">Conferência pendente de configuração</span>:<span className="muted">Não confirmado</span>}</td>
     </tr>)}
-    {!items.length&&<tr><td colSpan={5}><div className="empty"><div><Building2 size={32} color="#d8732b"/>
+    {!items.length&&!error&&<tr><td colSpan={5}><div className="empty"><div><Building2 size={32} color="#d8732b"/>
      <strong>{loading?'Carregando empresas...':'Nenhuma empresa encontrada'}</strong><p>Experimente outros filtros.</p>
     </div></div></td></tr>}</tbody>
    </table></div>

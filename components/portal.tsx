@@ -17,19 +17,19 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
  const router=useRouter(),pathname=usePathname();
  useEffect(()=>{
   let live=true;
-  fetch('/api/me',{cache:'no-store'})
+  fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)})
    .then(async r=>{
-    if(r.status===401){router.replace('/login');return null}
+    if(r.status===401){if(live){setUser(null);router.replace('/login')}return null}
     if(!r.ok)throw Error('Falha ao consultar sua sessão.');
     return r.json();
    })
    .then(data=>{
     if(!live)return;
-    if(!data?.user){setSessionError(true);return}
+    if(!data?.user){setUser(null);setSessionError(true);return}
     setSessionError(false);setUser(data.user);
     if(!canOpenWorkspace(data.user.role,pathname))router.replace(homeForRole(data.user.role));
    })
-   .catch(()=>{if(live)setSessionError(true)})
+   .catch(()=>{if(live){setUser(null);setSessionError(true)}})
    .finally(()=>{if(live)setLoading(false)});
   return()=>{live=false};
  },[router,pathname,retry]);
