@@ -58,7 +58,7 @@ export function FieldNavigationMap({plan,targetId,current,follow=true,compact=fa
    const mobile=window.innerWidth<=800;
    const viewport=element.current?.clientHeight||window.innerHeight;
    const top=compact?20:mobile?Math.min(172,viewport*.24):120;
-   const bottom=compact?20:mobile?Math.min(290,viewport*.4):220;
+   const bottom=navigationMode?Math.min(190,viewport*.28):compact?20:mobile?Math.min(290,viewport*.4):220;
    instance.fitBounds(L.latLngBounds(pts),{paddingTopLeft:[25,top],paddingBottomRight:[25,bottom],maxZoom:16,animate:true});
   }else if(pts.length===1)instance.setView(pts[0],15);
  };

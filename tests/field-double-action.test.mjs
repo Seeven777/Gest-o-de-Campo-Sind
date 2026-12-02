@@ -40,3 +40,5 @@ test('foto em memória vinculada à visita, com retry explícito e confirmação
  const part=page.slice(page.indexOf('async function uploadPhoto('),page.indexOf('async function finish('));
  assert.match(part,/pendingPhoto\.current=\{visitId:uploadedId,file:jpeg\}/);assert.match(part,/pending\.visitId!==uploadedId/);assert.match(part,/d\.ok!==true/);assert.match(part,/pendingPhoto\.current=null/);assert.doesNotMatch(part,/sessionStorage|localStorage|indexedDB/);assert.match(page,/TENTAR ENVIAR A MESMA FOTO/);assert.match(page,/has_photo:result\.has_photo===true/);
 });
+
+test('falhas de chegada distinguem localização de registro e retornam à confirmação sem perder a parada',()=>{const part=page.slice(page.indexOf('async function arrive()'),page.indexOf('async function uploadPhoto('));assert.match(part,/Localização não confirmada/);assert.match(part,/Registro não confirmado/);assert.match(part,/setArrivalDialog\(true\)/);assert.match(part,/wallTime\(\)-fix.timestamp>12000/);assert.match(page,/if\(best&&best.accuracy<=500&&best.timestamp/);assert.match(read('app/api/campo/visita/route.ts'),/\[field.arrival\]/);});

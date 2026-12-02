@@ -54,6 +54,7 @@ try{
    let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
    const financeActions=[];
    const navigationCase=role==='agent'&&url==='/campo/'+navigationRouteId;
+   const arrivalVisitId='00000000-0000-4000-8000-000000000009';let arrivalAttempts=0,photoAttempts=0,finished=false;const simulationCase=navigationCase&&!!size.tablet;
    if(navigationCase){
     await context.grantPermissions(['geolocation'],{origin});await context.setGeolocation({latitude:-23.55,longitude:-46.63,accuracy:10});
     await context.addInitScript(({routeId,plan,stop})=>{
@@ -84,13 +85,21 @@ try{
     }
     if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId+'/trecho'&&request.method()==='POST'){await route.fulfill({json:{geometry:{type:'LineString',coordinates:[[-46.63,-23.55],[-46.63,-23.5443],[-46.63,-23.10]]},steps:[{instruction:'Conversão de teste',type:0,distance_m:634,duration_s:60,at:[-46.63,-23.5443],route_index:1}],distance_m:50000,duration_s:3600,estimated:true}});return;}
     if(navigationCase&&u.pathname==='/api/campo/localizacao'&&request.method()==='POST'){await route.fulfill({json:{active:true}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/visita'&&request.method()==='POST'){
+     const d=request.postDataJSON();
+     if(d.action==='arrive'&&d.stop_id===stopId&&typeof d.accuracy==='number'&&d.accuracy<=500){arrivalAttempts++;if(arrivalAttempts===1){await route.fulfill({status:503,json:{error:'Falha sintética de chegada'}});return;}await route.fulfill({json:{id:arrivalVisitId}});return;}
+     if(d.action==='arrive'&&simulationCase&&d.simulation===true&&d.stop_id===stopId&&d.lat===undefined&&d.lon===undefined&&d.accuracy===undefined){arrivalAttempts++;await route.fulfill({json:{id:arrivalVisitId,simulated:true}});return;}
+     if(d.action==='finish'&&d.visit_id===arrivalVisitId&&d.worker_count===7){finished=true;await route.fulfill({json:{ok:true,route_completed:true}});return;}
+     await route.fulfill({status:400,json:{error:'Visita sintética inválida'}});return;
+    }
+    if(navigationCase&&u.pathname==='/api/campo/foto'&&request.method()==='POST'){photoAttempts++;await route.fulfill(photoAttempts===1?{status:503,json:{error:'Falha sintética de fotografia'}}:{json:{ok:true}});return;}
     if(request.method()!=='GET'){await route.fulfill({status:403,json:{error:'Mutação bloqueada no teste sintético'}});return;}
     const user={id:'00000000-0000-4000-8000-000000000010',name:'Usuário QA',email:'qa@example.invalid',role};
     if(u.pathname==='/api/me'){await route.fulfill(role==='public'?{status:401,json:{error:'Sem sessão'}}:{json:{user}});return;}
     if(u.pathname==='/api/configuracoes'){await route.fulfill({json:{profile:user,administrator:role==='admin',company_count:0,auth_provider:'QA'}});return;}
     if(u.pathname==='/api/rotas'){await route.fulfill({json:{items:role==='agent'?[mockRoute]:[]}});return;}
     if(u.pathname==='/api/access-requests'&&role==='public'){await route.fulfill({status:401,json:{error:'Sem sessão'}});return;}
-    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId){await route.fulfill({json:{...fixtures[u.pathname],presence:{active:true,last_seen_at:new Date().toISOString()}}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId){await route.fulfill({json:{...fixtures[u.pathname],simulation_allowed:simulationCase,presence:{active:true,last_seen_at:new Date().toISOString()}}});return;}
     await route.fulfill({json:fixtures[u.pathname]||{items:[],hasMore:false}});
    });
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -131,12 +140,35 @@ try{
      await page.getByText('Conversão de teste',{exact:true}).waitFor({state:'visible',timeout:15000});
      await page.waitForFunction(()=>window.__mapCalls.some(x=>x.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01));
      const arrival=page.getByRole('button',{name:'Cheguei ao local',exact:true});await arrival.waitFor({state:'visible'});
-     const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
-     if(size.name==='mobile'){
-      const mapBox=await page.locator('.crew-route-map').boundingBox(),sheet=await page.locator('.crew-bottom-sheet').boundingBox();assert.ok(mapBox&&sheet&&mapBox.height>=90&&mapBox.y+mapBox.height<=sheet.y+3,'Mapa encoberto pelo painel');
-     }
-     await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');
+     const sheet=page.locator('.crew-mapfirst-sheet');
+     assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
+     const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});assert.equal(await discovery.count(),0);
+     assert.equal(await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).count(),0);
+     const mapBox=await page.locator('.crew-route-map').boundingBox(),root=await page.locator('.crew-root').boundingBox(),compact=await sheet.boundingBox();
+     assert.ok(mapBox&&root&&compact&&mapBox.width>=root.width-3&&mapBox.height>=root.height-3,'Mapa não ocupa a tela toda');
+     assert.ok(compact.height<root.height*.36+3,'Painel compacto muito alto');
+     await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'details');
+     await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).waitFor({state:'visible'});
+     await page.getByRole('button',{name:'Mais opções',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'actions');
+     await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
+     await page.getByRole('button',{name:'Liberar o mapa',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
+     await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();await page.getByRole('button',{name:'Mais opções',exact:true}).click();
+     await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
+     await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});
+     const sim=confirm.getByRole('button',{name:'Simular chegada (QA)',exact:true});
+     if(simulationCase){await sim.click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});await page.getByText('SIMULAÇÃO QA · Registro de teste, sem GPS real.',{exact:true}).waitFor({state:'visible'});assert.equal(arrivalAttempts,1)}else{
+      assert.equal(await sim.count(),0);await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();
+      await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
+      await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,2);
+     }
+     // Generate a valid photo fixture with the same browser decoder used by the app.
+     const jpeg=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=240;const ctx=canvas.getContext('2d');ctx.fillStyle='#ddd';ctx.fillRect(0,0,320,240);ctx.fillStyle='#555';ctx.fillRect(50,50,220,160);ctx.fillStyle='#ff7900';ctx.fillRect(70,65,180,30);return canvas.toDataURL('image/jpeg',.85).split(',')[1]});
+     await page.locator('input[type=file]').setInputFiles({name:'fachada-teste.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
+     await page.getByText('Falha sintética de fotografia',{exact:true}).waitFor({state:'visible',timeout:15000}).catch(async e=>{throw Error('Foto não atingiu a API simulada: '+(await page.locator('.crew-form-panel').innerText()).slice(0,800)+'; '+e.message)});
+     const retryPhoto=page.getByRole('button',{name:'TENTAR ENVIAR A MESMA FOTO'});await retryPhoto.waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,1);await retryPhoto.click();await page.getByRole('heading',{name:'Registrar visita',exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,2);
+     const q=page.locator('.horizon-question');assert.equal(await q.count(),4);for(let i=0;i<await q.count();i++){await q.nth(i).locator('.navigator-answer').first().click();assert.equal(await q.nth(i).locator('input[type=radio]:checked').count(),1)}
+     await page.locator('#crew-workers').fill('7');const submit=page.getByRole('button',{name:'Concluir visita'});await submit.click();await page.getByText('VISITA ENVIADA!',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(finished,true);
     }
     if(url==='/campo/'+draftRouteId){
      await page.locator('#crew-workers').fill('7');
@@ -179,7 +211,7 @@ try{
     if(dimensions.width>dimensions.viewport+4){observations.push({key,overflow:dimensions.width-dimensions.viewport});if(size.tablet)assert.fail('Overflow horizontal no tablet: '+(dimensions.width-dimensions.viewport)+'px');}
     await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled',timeout:5000});
     checked++;console.log('BROWSER OK',key);
-   }catch(e){failures.push({key,error:e instanceof Error?e.message:String(e),errors});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);}
+   }catch(e){const diagnostic=navigationCase?{arrivalAttempts,photoAttempts,finished,screen:(await page.locator('body').innerText().catch(()=>'' )).slice(0,1200)}:undefined;failures.push({key,error:e instanceof Error?e.message:String(e),errors,diagnostic});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);if(diagnostic)console.error('DIAGNÓSTICO SINTÉTICO',JSON.stringify(diagnostic));await page.screenshot({path:path.join(output,key+'-failure.png'),animations:'disabled',timeout:5000}).catch(()=>{});}
    finally{await context.close();}
   }
  }

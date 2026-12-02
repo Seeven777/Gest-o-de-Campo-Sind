@@ -24,13 +24,13 @@ import '../equipe-finish.css';
 type Stop={
  id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;
  city:string|null;state:string|null;cnpj:string|null;lat:number|null;lon:number|null;
- visit_id:string|null;checkin_at:string|null;checkout_at:string|null;review_status:string|null;review_notes?:string|null;has_photo:boolean;
+ visit_id:string|null;checkin_at:string|null;checkout_at:string|null;review_status:string|null;review_notes?:string|null;has_photo:boolean;simulated?:boolean;
 };
 type ArrivalPhase='locating'|'saving'|null;
 type RouteData={
  route:{id:string;agent_id?:string;campaign_name:string;route_date:string;status:string};
  stops:Stop[];
- presence:{active:boolean;last_seen_at:string}|null;
+ presence:{active:boolean;last_seen_at:string}|null;simulation_allowed?:boolean;
 };
 type AnswerKey='address_match'|'operating_status'|'pet_activity_match'|'signage_status'|'regularity_note';
 type Answers=Record<AnswerKey,string>;
@@ -133,7 +133,7 @@ const gpsAccurateFix=(previous:CurrentPosition|null=null):Promise<CurrentPositio
    if(point)resolve(point);else reject(error||new Error('Não foi possível obter GPS preciso.'));
   };
   const timeout=window.setTimeout(()=>{
-   if(best&&best.accuracy<=500)finish(best);
+   if(best&&best.accuracy<=500&&best.timestamp&&Date.now()-best.timestamp<=15000)finish(best);
    else finish(undefined,new Error(best?
     'Localização aproximada (margem de '+Math.ceil(best.accuracy)+' m). Ative a localização precisa do aparelho e tente novamente com o veículo parado.':
     'O celular ainda não enviou uma localização precisa. Verifique a localização do sistema, aguarde o sinal e tente novamente com o veículo parado.'));
@@ -455,31 +455,37 @@ function CampoGuiadoSession({id}:{id:string}){
   window.addEventListener('pagehide',leave);
   return()=>{window.removeEventListener('pagehide',leave);leave()};
  },[started,id]);
- async function arrive(){
+ async function arrive(){return registerArrival(false)}
+ async function registerArrival(simulated:boolean){
   if(!current||busy||visitMutation.current)return;
+  if(simulated&&data?.simulation_allowed!==true)return;
   if(driving){setError('Pare o veículo antes de confirmar a chegada.');return;}
   visitMutation.current=true;
   const stopId=current.id;
-  setArrivalDialog(false);setBusy(true);setArrivalPhase('locating');setError('');setNotice('');
+  setArrivalDialog(false);setBusy(true);setArrivalPhase(simulated?'saving':'locating');setError('');setNotice('');
+  let phase:'locating'|'saving'=simulated?'saving':'locating';
   try{
+   if(!navigator.onLine)throw Error('Sem conexão com a internet. Reconecte antes de registrar a chegada.');
    // Acompanhamento GPS já ativo: evite aguardar outra aquisição de até 18 segundos
    // quando existe uma medição recente e suficientemente precisa.
    let fix=positionRef.current;
-   if(!fix||wallTime()-positionUpdatedAt.current>12000||fix.accuracy>500){
+   if(!simulated){
+   if(!fix||!fix.timestamp||wallTime()-fix.timestamp>12000||fix.timestamp>wallTime()+5000||!Number.isFinite(fix.accuracy)||fix.accuracy<0||fix.accuracy>500){
     fix=await gpsAccurateFix(fix);
     positionRef.current=fix;positionUpdatedAt.current=fix.timestamp||wallTime();setLastGpsAt(positionUpdatedAt.current);setPosition(fix);setGpsIssue(false);
    }
    if(fix.speed!=null&&fix.speed>1.8&&fix.accuracy<=100)throw Error('Pare o veículo em segurança antes de registrar a chegada.');
-   setArrivalPhase('saving');
-   const result=await send<{id?:string;error?:string;has_photo?:boolean}>('/api/campo/visita',{action:'arrive',stop_id:stopId,...fix});
+   }
+   phase='saving';setArrivalPhase('saving');
+   const result=await send<{id?:string;error?:string;has_photo?:boolean;simulated?:boolean}>('/api/campo/visita',simulated?{action:'arrive',stop_id:stopId,simulation:true}:{action:'arrive',stop_id:stopId,...fix});
    if(!result.id||!/^[0-9a-f-]{36}$/i.test(result.id))throw Error('O servidor não confirmou o registro. Atualize sua jornada antes de tentar novamente.');
    // A API já confirmou o check-in. Atualize somente esta parada, sem novo GET bloqueante.
    const visitId=result.id;
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
-    stop.id===stopId?{...stop,visit_id:visitId,checkin_at:new Date().toISOString(),has_photo:result.has_photo===true}:stop
+    stop.id===stopId?{...stop,visit_id:visitId,checkin_at:new Date().toISOString(),has_photo:result.has_photo===true,simulated:result.simulated===true}:stop
    )}:previous);
-   setNotice(result.has_photo===true?'Chegada e fotografia já confirmadas. Continue o questionário.':'Chegada registrada! Agora tire uma foto da fachada.');
-  }catch(e){if((e as GpsFailure)?.geoCode!==undefined)setGpsIssue(true);setError(e instanceof Error?e.message:'Não foi possível registrar a chegada.')}
+   setNotice(result.simulated===true?'Chegada simulada registrada no QA. Use uma imagem de teste, sem pessoas ou documentos.':result.has_photo===true?'Chegada e fotografia já confirmadas. Continue o questionário.':'Chegada registrada! Agora tire uma foto da fachada.');
+  }catch(e){if((e as GpsFailure)?.geoCode!==undefined)setGpsIssue(true);const message=e instanceof Error?e.message:'Tente novamente.';setError((phase==='locating'?'Localização não confirmada: ':'Registro não confirmado: ')+message);setArrivalDialog(true)}
   finally{visitMutation.current=false;setArrivalPhase(null);setBusy(false)}
  }
  async function uploadPhoto(file:File|undefined){
@@ -630,7 +636,7 @@ function CampoGuiadoSession({id}:{id:string}){
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
       gpsMessage={gpsAccuracyText} routingMessage={legError} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
       roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}} following={follow} onFollowRoute={()=>{setFollow(true);setRecenterToken(n=>n+1)}}
-      onArrive={()=>setArrivalDialog(true)}
+      onArrive={()=>{setError('');setArrivalDialog(true)}}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
       onBlockedWaze={()=>setError('Abra o Waze somente com o veículo parado.')}
@@ -650,12 +656,14 @@ function CampoGuiadoSession({id}:{id:string}){
          onClick={()=>void startJourney()}>
          {busy?'Preparando percurso…':missingLocations.length?'Localizar endereços':started?'Recalcular e continuar':'Iniciar percurso'} <Navigation size={22}/>
         </button>}
+       {!sentScreen&&(stage==='prepare'||stage==='ready')&&data?.simulation_allowed===true&&<button type="button" className="horizon-address-action" disabled={busy||driving} onClick={()=>{setError('');setArrivalDialog(true)}}>Simular visita (QA)</button>}
        {!sentScreen&&(stage==='prepare'||stage==='ready')&&missingLocations.length>0&&canUseAddressMode&&<button type="button" className="horizon-address-action" disabled={busy||driving} onClick={()=>void startByAddress()}>Navegar pelo endereço com Waze <ExternalLink size={17}/></button>}
       </footer>}
     </div>}
    {(stage==='photo'||stage==='questions')&&!sentScreen&&<section key={'form-'+stage+'-'+current?.id} className="crew-form-panel crew-animated-form" aria-label="Informações da visita">
     <div className="crew-form-inner horizon-visit-form" key={stage}>
      <ConnectionNotice/>
+     {current?.simulated&&<p className="crew-qa-simulation-label" role="status">SIMULAÇÃO QA · Registro de teste, sem GPS real.</p>}
      {stage==='photo'&&<>
       <div className="crew-photo-preview"><Camera size={65}/><strong>FOTO DA FACHADA</strong>
        <p>Mostre o local e a identificação da empresa, quando visível.</p></div>
@@ -731,9 +739,11 @@ function CampoGuiadoSession({id}:{id:string}){
      <MapPin size={32} color="#fe7900"/>
      <h2 id="crew-arrive-title">Você chegou à empresa?</h2>
      <p>Confirme apenas em frente ao estabelecimento e com o veículo parado. A localização e o horário serão registrados.</p>
-     {gpsLowAccuracy&&<p className="crew-inline-info">O GPS está impreciso. Vamos tentar obter uma localização mais precisa antes de registrar sua chegada.</p>}
+     {error&&<p className="crew-inline-error" role="alert">{error}</p>}
+     {gpsLowAccuracy&&<p className="crew-inline-info">O GPS está impreciso. Ative a localização precisa do aparelho e tente em local aberto, com o veículo parado. Precisamos de uma medição recente com margem de até 500 m.</p>}
      {distance!==null&&distance>500&&<p className="crew-inline-error">O GPS indica {fmtDistance(distance)} em linha reta até a coordenada cadastrada. Confirme o endereço antes de continuar.</p>}
      <button type="button" className="crew-primary" disabled={busy||driving} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
+     {data?.simulation_allowed===true&&<div className="crew-qa-simulation-box"><strong>Ambiente de testes</strong><p>Simule a chegada sem deslocamento. A visita será marcada como teste e gravada apenas no QA. Não será criada uma posição GPS fictícia.</p><button type="button" className="horizon-address-action" disabled={busy||driving} onClick={()=>void registerArrival(true)}>Simular chegada (QA)</button></div>}
      <button type="button" className="crew-subtle" onClick={()=>setArrivalDialog(false)}>VOLTAR AO MAPA</button>
     </section>
    </div>}
