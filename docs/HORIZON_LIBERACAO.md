@@ -14,3 +14,9 @@
 - Produção: verificar backup recuperável e autorização específica antes da migração 010; preparar build com variáveis de produção, sem atribuir domínio; homologar o candidato e promover sem reconstrução apenas após aceite. Registrar deployment anterior para rollback. Não importar registros do QA para produção.
 
 - A branch `feat/campo-ux-v2-20261201` tem deploy automático desativado no `vercel.json` (`git.deploymentEnabled`). A CI continua em cada push; solicitar deployment manual de Preview com o SHA aprovado somente quando o código funcional ou configuração de execução mudar. Não alterar a regra de produção. Correções exclusivas de testes não exigem novo build na Vercel. Registrar o SHA do runtime e o SHA da CI separadamente quando diferirem apenas em testes/documentação/configuração de deploy.
+
+## Preparação pré-piloto
+- Manifesto e ícones locais habilitam a adição à tela inicial em navegadores compatíveis. Não há service worker de cache, sincronização em segundo plano ou operação offline integral; evitar cache de dados operacionais e fotos privadas.
+- Configurações apresenta orientações de instalação e teste local de disponibilidade de recursos do dispositivo, sem solicitar permissões nem transmitir GPS.
+- Busca rápida (Ctrl/Cmd+K) lista somente as áreas do perfil; não é pesquisa global de registros. O aviso de rede usa o estado informado pelo navegador, não certifica conexão com o servidor.
+- CI mantém simulações de perda de rede e recuperação de rascunho; implantação de QA continua manual após aprovação do lote.

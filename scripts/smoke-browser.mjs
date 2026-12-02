@@ -80,6 +80,18 @@ try{
     const shell=page.locator(role==='public'?'main':'.app-shell');
     await shell.first().waitFor({state:'visible',timeout:15000});
     await page.waitForTimeout(400);
+    if(role==='admin'&&url==='/dashboard'){
+     await page.getByRole('button',{name:'Buscar área de trabalho'}).click();
+     const search=page.getByRole('dialog',{name:'Ir para uma área'});
+     await search.getByRole('textbox').fill('pagamentos');
+     await search.getByRole('link',{name:'Reembolsos'}).waitFor({state:'visible'});
+     assert.equal(await search.getByRole('link').count(),1);
+     await search.getByRole('button',{name:'Fechar busca'}).click();
+    }
+    if(role==='agent'&&url==='/configuracoes'){
+     await page.getByRole('button',{name:'Verificar recursos do dispositivo'}).click();
+     await page.getByText('Rascunho temporário permitido',{exact:true}).waitFor({state:'visible'});
+    }
     if(url==='/campo/'+draftRouteId){
      await page.locator('#crew-workers').fill('7');
      await page.locator('#crew-notes').fill('Rascunho sintético');
@@ -88,6 +100,11 @@ try{
      await page.getByText('Rascunho salvo nesta aba',{exact:true}).waitFor({state:'visible',timeout:10000});
      assert.equal(await page.locator('#crew-workers').inputValue(),'7');
      assert.equal(await page.locator('#crew-notes').inputValue(),'Rascunho sintético');
+     await context.setOffline(true);
+     await page.getByText('Sem conexão com a internet',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await page.locator('#crew-workers').inputValue(),'7');
+     await context.setOffline(false);
+     await page.getByText('Sem conexão com a internet',{exact:true}).waitFor({state:'hidden'});
     }
     if(financeCase){
      await page.getByRole('button',{name:'Conferir e aprovar',exact:true}).click();

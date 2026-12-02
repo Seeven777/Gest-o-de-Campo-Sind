@@ -12,13 +12,17 @@ const pages=[
  '/mapa','/localizacoes','/equipes','/relatorios','/importacoes','/configuracoes','/limpeza',
  '/rotas/00000000-0000-4000-8000-000000000001','/campo/00000000-0000-4000-8000-000000000001'
 ];
-const assets=['/sind-login-desktop.webp','/sind-login-mobile.webp'];
+const assets=['/sind-login-desktop.webp','/sind-login-mobile.webp','/manifest.webmanifest','/horizon-icon/180','/horizon-icon/192','/horizon-icon/512'];
 async function check(path){
  const res=await fetch(new URL(path,base),{redirect:'manual',signal:AbortSignal.timeout(12000)});
  if(![200,301,302,303,307,308].includes(res.status))
   throw Error(`GET ${path}: HTTP ${res.status}`);
  if(res.status===200){
-  if(path.endsWith('.webp')){
+  if(path==='/manifest.webmanifest'){
+   assert.match(res.headers.get('content-type')||'',/json/i);const m=await res.json();assert.equal(m.display,'standalone');assert.equal(m.scope,'/');assert.ok(m.icons.some(i=>i.sizes==='512x512'&&i.src==='/horizon-icon/512'));
+  }else if(path.startsWith('/horizon-icon/')){
+   assert.match(res.headers.get('content-type')||'',/image\/png/i);const bytes=new Uint8Array(await res.arrayBuffer());assert.ok(bytes.length>500);const size=Number(path.split('/').pop());const view=new DataView(bytes.buffer);assert.equal(view.getUint32(16),size);assert.equal(view.getUint32(20),size);
+  }else if(path.endsWith('.webp')){
    assert.match(res.headers.get('content-type')||'',/image\/webp/i,`Content-type incorrecto para ${path}`);
    const bytes=(await res.arrayBuffer()).byteLength;
    assert.ok(bytes>1000,`Imagem vazia: ${path}`);

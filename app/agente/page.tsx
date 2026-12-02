@@ -6,6 +6,7 @@ import {clearBrowserVisitDrafts} from '@/lib/visit-draft';
 import Link from 'next/link';
 import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X,House,Settings,Navigation,Building2} from 'lucide-react';
 import {Portal} from '@/components/portal';
+import {ConnectionNotice} from '@/components/connection-notice';
 import {hasCoordinates} from '@/lib/horizon-field';
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
 import '../campo/equipe.css';
@@ -89,6 +90,7 @@ export default function Agent(){
   <section className="crew-root crew-home mobility-home" aria-label="Jornada da equipe">
    <div className="mobility-shell">
     <header className="mobility-header"><div className="mobility-brand"><span className="mobility-brand-icon"><Navigation size={21}/></span><span><strong>Campo</strong><small>SindPetshop-SP</small></span></div><button className="mobility-icon-button" type="button" aria-label="Atualizar rotas" title="Atualizar rotas" onClick={()=>{setLoading(true);setRetry(v=>v+1)}} disabled={loading}><RefreshCw size={20}/></button><Link className="mobility-icon-button" href="/configuracoes" aria-label="Meu perfil"><Settings size={20}/></Link></header>
+    <ConnectionNotice onReconnect={()=>setRetry(v=>v+1)}/>
     <div className="mobility-intro"><div><span className="mobility-kicker"><span/> Operação de campo</span><h1>Minha<br/>jornada.</h1><p>{loading?'Consultando sua agenda.':next?'Sua próxima rota está aqui.':'Acompanhe as rotas liberadas pela central.'}</p></div><div className="mobility-date"><CalendarDays size={20}/><span>{next?formatDate(next.route_date):'Agenda'}</span></div></div>
     {error&&<div className="mobility-feedback" role="alert"><strong>Não foi possível carregar as rotas.</strong><p>{error}</p><button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>Tentar novamente <RefreshCw size={16}/></button></div>}
     {loading?<div className="mobility-empty" role="status"><RefreshCw size={28}/><h2>Preparando sua jornada</h2><p>Consultando a central de operações.</p></div>:!error&&next?<div className="mobility-grid">

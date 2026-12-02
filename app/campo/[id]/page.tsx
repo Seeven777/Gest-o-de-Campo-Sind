@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useParams,useRouter} from 'next/navigation';
 import {Portal} from '@/components/portal';
+import {ConnectionNotice} from '@/components/connection-notice';
 import {parseWorkerAnswer} from '@/lib/field-discovery';
 import {decodeVisitDraft,visitDraftKey} from '@/lib/visit-draft';
 import {hasUsableAddress,hasCoordinates,addressOnlyPlan} from '@/lib/horizon-field';
@@ -564,6 +565,7 @@ function CampoGuiadoSession({id}:{id:string}){
       <div className="crew-map-placeholder" aria-hidden="true"><RouteIcon size={68}/></div>}
    </div>
    <div className="crew-map-wash" aria-hidden="true"/>
+   {stage!=='photo'&&stage!=='questions'&&<div className="crew-connection-overlay"><ConnectionNotice compact/></div>}
    {stage!=='travel'&&<Link className="crew-session-button" href="/agente" aria-label="Voltar para minhas rotas" title="Minhas rotas"><ArrowLeft size={20}/></Link>}
    <div className="crew-top-badge">
     {stage==='photo'?'CHEGADA REGISTRADA':stage==='questions'?'VISITA EM ANDAMENTO':
@@ -629,6 +631,7 @@ function CampoGuiadoSession({id}:{id:string}){
     </div>}
    {(stage==='photo'||stage==='questions')&&!sentScreen&&<section key={'form-'+stage+'-'+current?.id} className="crew-form-panel crew-animated-form" aria-label="Informações da visita">
     <div className="crew-form-inner horizon-visit-form" key={stage}>
+     <ConnectionNotice/>
      {stage==='photo'&&<>
       <div className="crew-photo-preview"><Camera size={65}/><strong>FOTO DA FACHADA</strong>
        <p>Mostre o local e a identificação da empresa, quando visível.</p></div>
