@@ -142,6 +142,8 @@ try{
      const arrival=page.getByRole('button',{name:'Cheguei ao local',exact:true});await arrival.waitFor({state:'visible'});
      const sheet=page.locator('.crew-mapfirst-sheet');
      assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
+     const theme=await page.locator('.crew-route-map').evaluate(el=>{const probe=document.createElement('div');probe.className='leaflet-container';const tile=document.createElement('div');tile.className='leaflet-tile-pane';probe.appendChild(tile);el.appendChild(probe);const style={background:getComputedStyle(probe).backgroundColor,filter:getComputedStyle(tile).filter};probe.remove();return style});
+     assert.equal(theme.background,'rgb(24, 26, 28)');assert.ok(theme.filter.includes('invert(1)'), 'Tema escuro não aplicado aos tiles');
      const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});assert.equal(await discovery.count(),0);
      assert.equal(await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).count(),0);
      const mapBox=await page.locator('.crew-route-map').boundingBox(),root=await page.locator('.crew-root').boundingBox(),compact=await sheet.boundingBox();
