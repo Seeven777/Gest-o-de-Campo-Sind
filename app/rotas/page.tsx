@@ -34,7 +34,7 @@ export default function Rotas(){
  async function reload(){
   const request=++routeListRequest.current;
   try{
-   const res=await fetch('/api/rotas',{cache:'no-store'});
+   const res=await fetch('/api/rotas',{cache:'no-store',signal:AbortSignal.timeout(15000)});
    const payload=await res.json();
    if(!res.ok)throw Error(payload.error||'Falha ao carregar rotas');
    if(request===routeListRequest.current)setRows(payload.items||[]);
@@ -86,10 +86,10 @@ export default function Rotas(){
   setCompaniesLoading(true);setError('');
   try{
    const params=new URLSearchParams({q,page:String(nextPage),city:areaCity,district:areaDistrict,available_on:areaDate,purpose:'route'});
-   const res=await fetch('/api/companies?'+params,{cache:'no-store'});
+   const res=await fetch('/api/companies?'+params,{cache:'no-store',signal:AbortSignal.timeout(15000)});
    const data=await res.json();if(!res.ok)throw Error(data.error||'Falha na busca');
    if(request===companyRequest.current){setCompanies(data.items||[]);setHasMore(Boolean(data.hasMore));setPage(nextPage)}
-  }catch(e){if(request===companyRequest.current)setError(e instanceof Error?e.message:'Busca indisponível')}
+  }catch(e){if(request===companyRequest.current){setCompanies([]);setHasMore(false);setError(e instanceof Error?e.message:'Busca indisponível')}}
   finally{if(request===companyRequest.current)setCompaniesLoading(false)}
  }
  async function chooseCity(next:string){
@@ -103,7 +103,7 @@ export default function Rotas(){
   if(cached){setDistricts(cached);setAreasLoading(false);return}
   setAreasLoading(true);
   try{
-   const res=await fetch('/api/rotas/bairros?'+new URLSearchParams({city:next}),{cache:'no-store'});
+   const res=await fetch('/api/rotas/bairros?'+new URLSearchParams({city:next}),{cache:'no-store',signal:AbortSignal.timeout(15000)});
    const data=await res.json();if(!res.ok)throw Error(data.error||'Não foi possível consultar bairros.');
    if(request===districtRequest.current){districtCache.current.set(next,data.districts||[]);setDistricts(data.districts||[])}
   }catch(e){if(request===districtRequest.current)setError(e instanceof Error?e.message:'Falha ao consultar bairros')}

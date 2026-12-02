@@ -1,5 +1,4 @@
 import {NextResponse} from 'next/server';
-import {fieldSimulationAllowed} from '@/lib/field-simulation';
 import {currentIdentity} from '@/lib/access';import {db} from '@/lib/db';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
@@ -39,7 +38,7 @@ export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}){
  left join lateral (select * from visits where stop_id=s.id order by created_at desc limit 1) v on true
  where s.route_id=$1 order by s.position_order`,[id]);
  const [presence]=await db().query('select active,last_seen_at from agent_live_presence where agent_id=$1 and route_id=$2',[route.agent_id,id]);
- return NextResponse.json({route,stops,presence:presence||null,simulation_allowed:fieldSimulationAllowed()},{headers:{'Cache-Control':'no-store'}});
+ return NextResponse.json({route,stops,presence:presence||null},{headers:{'Cache-Control':'no-store'}});
  }catch(error){
   console.error('[GET /api/campo/:id]',error);
   return NextResponse.json(

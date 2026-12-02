@@ -38,9 +38,10 @@ export async function GET(req:Request){
     ${registrationExpr} as registration_state
     from establishments e
     ${registrationReady?'left join registration_records rr on rr.establishment_id=e.id':''}
-    where ($1='' or upper(e.cnpj) like '%'||upper(regexp_replace($1,'[^A-Za-z0-9]','','g'))||'%' or unaccent(e.legal_name) ilike '%'||unaccent($1)||'%'
-     or unaccent(coalesce(e.trade_name,'')) ilike '%'||unaccent($1)||'%'
-     or unaccent(coalesce(e.city,'')) ilike '%'||unaccent($1)||'%')
+    where ($1='' or (regexp_replace($1,'[^A-Za-z0-9]','','g')<>'' and strpos(upper(coalesce(e.cnpj,'')),upper(regexp_replace($1,'[^A-Za-z0-9]','','g')))>0)
+     or strpos(lower(unaccent(e.legal_name)),lower(unaccent($1)))>0
+     or strpos(lower(unaccent(coalesce(e.trade_name,''))),lower(unaccent($1)))>0
+     or strpos(lower(unaccent(coalesce(e.city,''))),lower(unaccent($1)))>0)
     and ($4='' or (${districtParam}<>'' and lower(unaccent(trim(coalesce(e.city,''))))=lower(unaccent(trim($4))))
       or (${districtParam}='' and unaccent(coalesce(e.city,'')) ilike '%'||unaccent($4)||'%'))
     and ($5='' or e.main_cnae like $5||'%')

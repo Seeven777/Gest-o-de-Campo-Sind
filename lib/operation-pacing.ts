@@ -11,3 +11,9 @@ export function centralPollDelay(activeRoutes:number,failures:number,recentAgent
 export function canAcceptGpsPing(timestamp:unknown,now:number):boolean{
  return typeof timestamp==='number'&&Number.isFinite(timestamp)&&timestamp>0&&Number.isFinite(now)&&timestamp<=now+5000&&now-timestamp<=45000;
 }
+
+/** Monitoramento dedicado: prioriza GPS ativo e evita consultas ociosas. */
+export function locationPollDelay(recentAgents:number,failures:number):number{
+ if(failures>0)return Math.min(120000,15000*2**Math.min(failures,3));
+ return recentAgents>0?15000:60000;
+}

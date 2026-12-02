@@ -68,18 +68,18 @@ function TerritoryMap({shape,metrics,metric,onSelect}:{shape:Shape;metrics:Map<s
 }
 export default function Territorio(){
  const [shape,setShape]=useState<Shape|null>(null),[rows,setRows]=useState<Row[]>([]),[loading,setLoading]=useState(true),[mapError,setMapError]=useState(''),[error,setError]=useState('');
- const [registrationReady,setRegistrationReady]=useState(false);
+ const [registrationReady,setRegistrationReady]=useState(false),[metricsRetry,setMetricsRetry]=useState(0),[shapeRetry,setShapeRetry]=useState(0),[companyRetry,setCompanyRetry]=useState(0);
  const [metric,setMetric]=useState<Metric>('total'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[citySearch,setCitySearch]=useState(''),[selected,setSelected]=useState<string|null>(null);
  const [companies,setCompanies]=useState<Company[]>([]),[companiesPage,setCompaniesPage]=useState(1),[companiesMore,setCompaniesMore]=useState(false),[companiesError,setCompaniesError]=useState(''),[companiesLoading,setCompaniesLoading]=useState(false);
- useEffect(()=>{let alive=true;
-  fetch('/api/territorio/malha',{cache:'no-store'}).then(async response=>{const d=await response.json();if(!response.ok)throw Error(d.error||'Falha no mapa');if(alive)setShape(d as Shape)}).catch(e=>{if(alive)setMapError(e instanceof Error?e.message:'Malha indisponível')});
+ useEffect(()=>{let alive=true;setMapError('');
+  fetch('/api/territorio/malha',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(async response=>{const d=await response.json();if(!response.ok)throw Error(d.error||'Falha no mapa');if(alive)setShape(d as Shape)}).catch(e=>{if(alive)setMapError(e instanceof Error?e.message:'Malha indisponível')});
   return()=>{alive=false};
- },[]);
- useEffect(()=>{let alive=true;setLoading(true);setError('');
-  fetch('/api/territorio?'+new URLSearchParams({from,to}).toString(),{cache:'no-store'}).then(async response=>{const d=await response.json();if(!response.ok)throw Error(d.error||'Falha nos indicadores');if(alive){setRows(d.items||[]);setRegistrationReady(Boolean(d.registration_ready));if(!d.registration_ready)setMetric(m=>m==='registered'?'total':m)}})
+ },[shapeRetry]);
+ useEffect(()=>{let alive=true;setLoading(true);setError('');setRows([]);setRegistrationReady(false);
+  fetch('/api/territorio?'+new URLSearchParams({from,to}).toString(),{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async response=>{const d=await response.json();if(!response.ok)throw Error(d.error||'Falha nos indicadores');if(alive){setRows(d.items||[]);setRegistrationReady(Boolean(d.registration_ready));if(!d.registration_ready)setMetric(m=>m==='registered'?'total':m)}})
   .catch(e=>{if(alive)setError(e instanceof Error?e.message:'Indicadores indisponíveis')}).finally(()=>{if(alive)setLoading(false)});
   return()=>{alive=false};
- },[from,to]);
+ },[from,to,metricsRetry]);
  const metrics=useMemo(()=>{
   const map=new Map<string,Row>();
   for(const row of rows){
@@ -94,37 +94,39 @@ export default function Territorio(){
  const cities=useMemo(()=>shape?.features.map(f=>f.properties.name).filter(name=>normalize(name).includes(normalize(citySearch))).sort((a,b)=>Number(byName.get(normalize(b))?.[metric]||0)-Number(byName.get(normalize(a))?.[metric]||0)||a.localeCompare(b,'pt-BR'))||[],[shape,citySearch,metric,byName]);
  const selectedMetric=selected?byName.get(normalize(selected)):null;
  useEffect(()=>{
-  if(!selected){setCompanies([]);return}
-  let alive=true;setCompaniesLoading(true);setCompaniesError('');
-  fetch('/api/territorio/empresas?'+new URLSearchParams({city:selected,from,to,page:String(companiesPage)}).toString(),{cache:'no-store'})
+  if(!selected){setCompanies([]);setCompaniesMore(false);setCompaniesError('');setCompaniesLoading(false);return}
+  let alive=true;setCompaniesLoading(true);setCompaniesError('');setCompanies([]);setCompaniesMore(false);
+  fetch('/api/territorio/empresas?'+new URLSearchParams({city:selected,from,to,page:String(companiesPage)}).toString(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
    .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar empresas');if(alive){setCompanies(d.items||[]);setCompaniesMore(Boolean(d.hasMore))}})
    .catch(e=>{if(alive){setCompanies([]);setCompaniesError(e instanceof Error?e.message:'Falha ao consultar')}})
    .finally(()=>{if(alive)setCompaniesLoading(false)});
   return()=>{alive=false};
- },[selected,companiesPage,from,to]);
+ },[selected,companiesPage,from,to,companyRetry]);
+ const available=!loading&&!error;
+ const count=(v:number)=>available?fmt(v):'—';
  const choose=(city:string)=>{setSelected(city);setCompaniesPage(1)};
  return <Portal title="Mapa de cobertura" subtitle="645 municípios paulistas · empresas por cidade e situação">
   <StudioPageBanner eyebrow="TERRITÓRIO & COBERTURA" title="Entenda onde atuar." description="Visualize a presença territorial e explore os municípios da base." icon={MapPin}/>
   <div className="territory-shell">
    <section className="territory-stats" aria-label="Resumo da base">
-    <div><span><Building2 size={17}/> Empresas na base</span><strong>{fmt(totals.total)}</strong></div>
-    <div><span>Validadas</span><strong>{fmt(totals.validated)}</strong></div>
-    <div><span>Cadastros confirmados</span><strong>{registrationReady?fmt(totals.registered):'—'}</strong></div>
-    <div><span>Cidades com registros</span><strong>{fmt(new Set(rows.map(r=>normalize(r.city)).filter(c=>c!=='nao informado')).size)} <small>/ 645</small></strong></div>
+    <div><span><Building2 size={17}/> Empresas na base</span><strong>{count(totals.total)}</strong></div>
+    <div><span>Validadas</span><strong>{count(totals.validated)}</strong></div>
+    <div><span>Cadastros confirmados</span><strong>{available&&registrationReady?fmt(totals.registered):'—'}</strong></div>
+    <div><span>Cidades com registros</span><strong>{count(new Set(rows.map(r=>normalize(r.city)).filter(c=>c!=='nao informado')).size)} <small>/ 645</small></strong></div>
    </section>
    <section className="territory-toolbar" aria-label="Filtros territoriais">
     <label><Layers size={17}/> Visualizar
      <select value={metric} onChange={e=>setMetric(e.target.value as Metric)}>{(Object.entries(labels) as [Metric,string][]).map(([value,label])=><option key={value} value={value} disabled={value==='registered'&&!registrationReady}>{label}</option>)}</select>
     </label>
-    <label><CalendarDays size={17}/> De<input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
-    <label>Até<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
-    {(from||to)&&<button className="territory-clear" onClick={()=>{setFrom('');setTo('')}} type="button">Limpar período</button>}
+    <label><CalendarDays size={17}/> De<input type="date" value={from} max={to||undefined} onChange={e=>{setCompaniesPage(1);setFrom(e.target.value)}}/></label>
+    <label>Até<input type="date" value={to} min={from||undefined} onChange={e=>{setCompaniesPage(1);setTo(e.target.value)}}/></label>
+    {(from||to)&&<button className="territory-clear" onClick={()=>{setCompaniesPage(1);setFrom('');setTo('')}} type="button">Limpar período</button>}
    </section>
-   {error&&<p className="error" role="alert">{error}</p>}
-   {!registrationReady&&!loading&&<p className="territory-muted" role="status">O mapa e os totais de empresas estão disponíveis. A métrica de cadastros confirmados será habilitada após a migração 008.</p>}
+   {error&&<div className="error" role="alert">{error} <button className="button secondary" type="button" onClick={()=>setMetricsRetry(v=>v+1)}>Tentar novamente</button></div>}
+   {!registrationReady&&available&&<p className="territory-muted" role="status">O mapa e os totais de empresas estão disponíveis. A métrica de cadastros confirmados será habilitada após a migração 008.</p>}
    <div className="territory-layout">
     <div className="territory-map-panel">
-     {shape?<TerritoryMap shape={shape} metrics={metrics} metric={metric} onSelect={choose}/>:<div className="territory-map-placeholder">{mapError||'Carregando mapa dos municípios...'}</div>}
+     {shape&&available?<TerritoryMap shape={shape} metrics={metrics} metric={metric} onSelect={choose}/>:<div className="territory-map-placeholder">{mapError?<div role="alert">{mapError}<button type="button" className="button secondary" onClick={()=>setShapeRetry(v=>v+1)}>Recarregar mapa</button></div>:error?'Indicadores indisponíveis.':loading?'Atualizando indicadores territoriais...':'Carregando mapa dos municípios...'}</div>}
      <div className="territory-legend"><span>Mapa: {labels[metric]}</span><span className="territory-swatch zero"/> Sem registros <span className="territory-swatch low"/> Poucos <span className="territory-swatch high"/> Muitos</div>
      {loading&&<p className="territory-muted" role="status">Atualizando indicadores...</p>}
      <p className="territory-muted">O período filtra empresas inseridas na plataforma, não necessariamente empresas abertas naquele período. O cadastro sindical confirmado é contado separadamente.</p>
@@ -136,26 +138,26 @@ export default function Territorio(){
      {selected?<div className="territory-selected">
       <h2>{selected}</h2>
       <div className="territory-selected-stats">
-       <div><span>Empresas</span><strong>{fmt(Number(selectedMetric?.total||0))}</strong></div>
-       <div><span>Validadas</span><strong>{fmt(Number(selectedMetric?.validated||0))}</strong></div>
-       <div><span>Cadastros confirmados</span><strong>{registrationReady?fmt(Number(selectedMetric?.registered||0)):'—'}</strong></div>
-       <div><span>Pendentes</span><strong>{fmt(Number(selectedMetric?.pending||0))}</strong></div>
+       <div><span>Empresas</span><strong>{count(Number(selectedMetric?.total||0))}</strong></div>
+       <div><span>Validadas</span><strong>{count(Number(selectedMetric?.validated||0))}</strong></div>
+       <div><span>Cadastros confirmados</span><strong>{available&&registrationReady?fmt(Number(selectedMetric?.registered||0)):'—'}</strong></div>
+       <div><span>Pendentes</span><strong>{count(Number(selectedMetric?.pending||0))}</strong></div>
       </div>
       <h3>Situação das empresas</h3>
-      {companiesError&&<p className="error">{companiesError}</p>}
+      {companiesError&&<div className="error" role="alert">{companiesError} <button type="button" className="button secondary" onClick={()=>setCompanyRetry(v=>v+1)}>Tentar novamente</button></div>}
       <div className="territory-company-list">{companies.map(company=><div key={company.id} className="territory-company">
        <strong>{company.trade_name||company.legal_name}</strong>
        <span>{company.cnpj||'CNPJ pendente'}</span>
        <small>{company.registered===null?'Conferência sindical indisponível':company.registered?<><CheckCircle2 size={13}/> Cadastro confirmado</>:statusLabels[company.field_status]||company.field_status}</small>
       </div>)}
-      {!companies.length&&<p className="territory-muted">{companiesLoading?'Consultando empresas...':'Nenhuma empresa nessa cidade para o período selecionado.'}</p>}
+      {!companies.length&&!companiesError&&<p className="territory-muted">{companiesLoading?'Consultando empresas...':'Nenhuma empresa nessa cidade para o período selecionado.'}</p>}
       </div>
       <div className="territory-pagination"><button type="button" disabled={companiesPage===1||companiesLoading} onClick={()=>setCompaniesPage(p=>p-1)} aria-label="Página anterior"><ChevronLeft size={18}/></button><span>Página {companiesPage}</span><button type="button" disabled={!companiesMore||companiesLoading} onClick={()=>setCompaniesPage(p=>p+1)} aria-label="Próxima página"><ChevronRight size={18}/></button></div>
      </div>:<>
       <div className="territory-search"><Search size={17}/><input aria-label="Buscar município" placeholder="Buscar município..." value={citySearch} onChange={e=>setCitySearch(e.target.value)}/></div>
       <p className="territory-muted">{shape?cities.length+' municípios encontrados':'Carregando municípios...'}</p>
       <div className="territory-city-list">{cities.slice(0,645).map(name=><button type="button" key={name} onClick={()=>choose(name)}>
-       <span>{name}</span><strong>{fmt(Number(byName.get(normalize(name))?.[metric]||0))}</strong><ChevronRight size={16}/></button>)}
+       <span>{name}</span><strong>{count(Number(byName.get(normalize(name))?.[metric]||0))}</strong><ChevronRight size={16}/></button>)}
       {!cities.length&&shape&&<p className="territory-muted">Nenhum município corresponde à busca.</p>}
       </div>
      </>}
