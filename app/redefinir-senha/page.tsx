@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,KeyRound,LockKeyhole,ShieldCheck} from 'lucide-react';
 import {AuthShell} from '@/components/auth-shell';
@@ -15,6 +15,7 @@ export default function RedefinirSenha(){
  const [showPassword,setShowPassword]=useState(false);
  const [showConfirm,setShowConfirm]=useState(false);
  const [busy,setBusy]=useState(false);
+ const submitFlight=useRef(false);
  const [error,setError]=useState('');
  const [success,setSuccess]=useState(false);
  useEffect(()=>{
@@ -26,18 +27,18 @@ export default function RedefinirSenha(){
   setChecked(true);
  },[]);
  async function submit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();setError('');
+  e.preventDefault();if(submitFlight.current||success)return;setError('');
   if(!token||invalid){setError('O link de recuperação está inválido ou expirou. Solicite um novo.');return;}
   if(password.length<12){setError('Escolha uma senha com pelo menos 12 caracteres.');return;}
   if(password!==confirm){setError('As senhas não coincidem.');return;}
-  setBusy(true);
+  submitFlight.current=true;setBusy(true);
   try{
    const response=await authClient.resetPassword({newPassword:password,token});
    if(response.error)throw Error('Não foi possível redefinir sua senha. Solicite um novo link.');
-   setSuccess(true);setPassword('');setConfirm('');
+   setSuccess(true);setToken(null);setPassword('');setConfirm('');
    window.history.replaceState(null,'','/redefinir-senha');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao redefinir senha.');}
-  finally{setBusy(false);}
+  finally{submitFlight.current=false;setBusy(false);}
  }
  return <AuthShell eyebrow="REDEFINIÇÃO DE SENHA"
   title={success?'Senha atualizada.':'Crie sua nova senha.'}

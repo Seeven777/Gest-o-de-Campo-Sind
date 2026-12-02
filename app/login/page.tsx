@@ -1,6 +1,6 @@
 'use client';
 
-import {useState,type FormEvent} from 'react';
+import {useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {ArrowRight,ArrowLeft,LockKeyhole,ShieldCheck,UserPlus,Mail,Eye,EyeOff,CheckCircle2,KeyRound} from 'lucide-react';
@@ -30,27 +30,27 @@ export default function Login(){
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
+ const submitFlight=useRef(false);
  function switchMode(next:Mode){
+  if(submitFlight.current)return;
+  resetMode(next);
+ }
+ function resetMode(next:Mode){
   setMode(next);setError('');setNotice('');setPassword('');setConfirm('');
   setVisible(false);setConfirmVisible(false);
  }
  async function routeAfterLogin(){
-  try{
-   const r=await fetch('/api/access-requests',{cache:'no-store'});
-   if(r.ok){
-    const result=await r.json();
-    if(!result.authorized)router.replace('/aguardando');
-    else{
-     const me=await fetch('/api/me',{cache:'no-store'});
-     const profile=me.ok?await me.json().catch(()=>null):null;
-     router.replace(profile?.user?.role==='agent'?'/agente':profile?.user?.role==='cadastro'?'/cadastros':profile?.user?.role==='rh'?'/reembolsos':'/dashboard');
-    }
-   }else router.replace('/aguardando');
-  }catch{router.replace('/aguardando');}
+  const me=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(me.status===401){router.replace('/aguardando');router.refresh();return;}
+  if(!me.ok)throw Error('Não foi possível verificar seu acesso. Tente novamente.');
+  const profile=await me.json();
+  const role=profile?.user?.role;
+  if(!['agent','cadastro','rh','admin','supervisor'].includes(role))throw Error('Não foi possível identificar seu perfil. Tente novamente.');
+  router.replace(role==='agent'?'/agente':role==='cadastro'?'/cadastros':role==='rh'?'/reembolsos':'/dashboard');
   router.refresh();
  }
  async function submit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();setError('');setNotice('');setBusy(true);
+  e.preventDefault();if(submitFlight.current)return;submitFlight.current=true;setError('');setNotice('');setBusy(true);
   try{
    if(mode==='recover'){
     const r=await authClient.requestPasswordReset({email:email.trim().toLowerCase(),redirectTo:`${window.location.origin}/redefinir-senha`});
@@ -65,7 +65,7 @@ export default function Login(){
     if(account.error)throw new Error(account.error.message);
     const login=await authClient.signIn.email({email:email.trim().toLowerCase(),password});
     if(login.error){
-     switchMode('login');
+     resetMode('login');
      setNotice('Conta criada. Verifique seu e-mail, se solicitado pelo Neon Auth, e entre novamente. O acesso depende de aprovação administrativa.');
      return;
     }
@@ -82,7 +82,7 @@ export default function Login(){
    }
   }catch(err){
    setError(err instanceof Error?err.message:'Não foi possível concluir a operação.');
-  }finally{setBusy(false)}
+  }finally{submitFlight.current=false;setBusy(false)}
  }
 
  return <AuthShell
@@ -141,8 +141,8 @@ export default function Login(){
   {mode==='login'?
    <>
     <div className="auth-links">
-     <button type="button" onClick={()=>switchMode('register')} className="auth-secondary-action">Criar conta</button>
-     <button type="button" onClick={()=>switchMode('recover')} className="auth-secondary-action">Esqueci minha senha</button>
+     <button type="button" disabled={busy} onClick={()=>switchMode('register')} className="auth-secondary-action">Criar conta</button>
+     <button type="button" disabled={busy} onClick={()=>switchMode('recover')} className="auth-secondary-action">Esqueci minha senha</button>
     </div>
     <Link href="/aguardando" className="auth-access-check">Consultar solicitações de acesso</Link>
    </>:
@@ -150,7 +150,7 @@ export default function Login(){
     {mode==='register'&&<div className="auth-approval-note"><ShieldCheck size={20}/>
       <span>Seu acesso ficará <strong>aguardando aprovação</strong>. A administração definirá as permissões do seu perfil.</span>
      </div>}
-    <button type="button" onClick={()=>switchMode('login')} className="auth-back">
+    <button type="button" disabled={busy} onClick={()=>switchMode('login')} className="auth-back">
      <ArrowLeft size={17}/> Voltar ao login
     </button>
    </>

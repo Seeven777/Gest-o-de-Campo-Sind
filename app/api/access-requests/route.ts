@@ -8,6 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const isRole = (role: string): role is 'admin'|'supervisor'|'agent'|'cadastro'|'rh' => ['admin','supervisor','agent','cadastro','rh'].includes(role);
+const validId=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 const genericError = () => NextResponse.json({error:'Não foi possível concluir a solicitação.'}, {status:500});
 
 async function authenticated() {
@@ -123,33 +124,44 @@ export async function PATCH(request:Request) {
     }
     const id = String(body.id||'');
     const role = String(body.role||'agent');
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !['approve','reject'].includes(action) || (action==='approve'&&!isRole(role)))
+    if (!validId(id) || !['approve','reject'].includes(action) || (action==='approve'&&!isRole(role)))
       return NextResponse.json({error:'Solicitação inválida.'},{status:400});
 
     if(action==='approve'&&(role==='cadastro'||role==='rh')&&!(await isSchemaReady(role==='rh'?'rh':'cadastro')))
       return NextResponse.json({error:schemaPendingMessage(role==='rh'?'rh':'cadastro')},{status:503});
 
     if (action==='reject') {
-      const rows=await db().query(`UPDATE access_requests SET status='rejected', reviewed_by=$2, reviewed_at=now()
-        WHERE id=$1 AND status='pending' RETURNING id`,[id,operator.id]);
+      const rows=await db().query(`WITH decision AS (
+        UPDATE access_requests SET status='rejected', reviewed_by=$2, reviewed_at=now()
+        WHERE id=$1 AND status='pending' AND auth_user_id<>$2 RETURNING id
+      ), audited AS (
+        INSERT INTO audit_logs(actor_id,action,details)
+        SELECT $2,'access.request_rejected',jsonb_build_object('request_id',id) FROM decision RETURNING id
+      ) SELECT decision.id FROM decision JOIN audited ON true`,[id,operator.id]);
       if (!rows.length) return NextResponse.json({error:'Solicitação já analisada ou inexistente.'},{status:409});
     } else {
       // Um comando SQL atômico aprova o pedido e ativa o perfil com função decidida pelo administrador.
-      const rows=await db().query(`WITH decision AS (
-          UPDATE access_requests SET status='approved',assigned_role=$3,reviewed_by=$2,reviewed_at=now()
+      const rows=await db().query(`WITH eligible AS (
+          SELECT id,auth_user_id,full_name FROM access_requests
           WHERE id=$1 AND status='pending' AND auth_user_id<>$2
             AND EXISTS (SELECT 1 FROM neon_auth."user" u WHERE u.id::text=access_requests.auth_user_id AND u."emailVerified"=true AND lower(u.email)=access_requests.email)
-          RETURNING auth_user_id,full_name
+          FOR UPDATE
         ), enabled AS (
           INSERT INTO app_profiles(auth_user_id,full_name,role,is_active)
-          SELECT auth_user_id,full_name,$3,true FROM decision
+          SELECT auth_user_id,full_name,$3,true FROM eligible
           ON CONFLICT(auth_user_id) DO UPDATE SET full_name=EXCLUDED.full_name,role=EXCLUDED.role,is_active=true
+          WHERE app_profiles.is_active=false AND app_profiles.role<>'admin'
           RETURNING auth_user_id
-        ) SELECT auth_user_id FROM enabled`,[id,operator.id,role]);
-      if (!rows.length) return NextResponse.json({error:'Não foi possível aprovar. Confirme se a conta possui e-mail verificado e se o pedido está pendente.'},{status:409});
+        ), decision AS (
+          UPDATE access_requests SET status='approved',assigned_role=$3,reviewed_by=$2,reviewed_at=now()
+          FROM enabled WHERE access_requests.id=$1 AND access_requests.auth_user_id=enabled.auth_user_id
+          RETURNING access_requests.id
+        ), audited AS (
+          INSERT INTO audit_logs(actor_id,action,details)
+          SELECT $2,'access.request_approved',jsonb_build_object('request_id',id,'role',$3::text) FROM decision RETURNING id
+        ) SELECT decision.id FROM decision JOIN audited ON true`,[id,operator.id,role]);
+      if (!rows.length) return NextResponse.json({error:'Não foi possível aprovar. Confirme se a conta possui e-mail verificado, se o pedido está pendente e se não existe um perfil ativo ou administrativo.'},{status:409});
     }
-    await db().query(`INSERT INTO audit_logs(actor_id,action,details) VALUES($1,$2,$3::jsonb)`,
-      [operator.id,action==='approve'?'access.request_approved':'access.request_rejected',JSON.stringify({request_id:id,...(action==='approve'?{role}:{})})]);
     return NextResponse.json({ok:true});
   } catch (e) { console.error('[access-requests PATCH]',e instanceof Error?e.message:e);return genericError(); }
 }

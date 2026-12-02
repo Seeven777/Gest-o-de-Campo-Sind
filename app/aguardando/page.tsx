@@ -1,11 +1,12 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {Clock3,ShieldCheck,LogOut,RefreshCw,CheckCircle2,XCircle,AlertTriangle,LogIn} from 'lucide-react';
 import {authClient} from '@/lib/auth/client';
 import {AuthShell} from '@/components/auth-shell';
+import {clearBrowserVisitDrafts} from '@/lib/visit-draft';
 
 type RequestState='pending'|'approved'|'rejected'|null;
 export default function Aguardando(){
@@ -14,14 +15,17 @@ export default function Aguardando(){
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [signedIn,setSignedIn]=useState(true);
+ const refreshFlight=useRef(false),logoutFlight=useRef(false);
+ const [leaving,setLeaving]=useState(false);
  async function refresh(){
-  setLoading(true);setError('');
+  if(refreshFlight.current||logoutFlight.current)return;refreshFlight.current=true;setLoading(true);setError('');setStatus(null);
   try{
-   let r=await fetch('/api/access-requests',{cache:'no-store'});
+   let r=await fetch('/api/access-requests',{cache:'no-store',signal:AbortSignal.timeout(15000)});
    if(r.status===401){setSignedIn(false);return;}
    if(!r.ok)throw new Error('Não foi possível consultar a solicitação.');
+   setSignedIn(true);
    let result=await r.json();
-   if(result.authorized){const me=await fetch('/api/me',{cache:'no-store'});const profile=me.ok?await me.json().catch(()=>null):null;router.replace(profile?.user?.role==='cadastro'?'/cadastros':profile?.user?.role==='rh'?'/reembolsos':profile?.user?.role==='agent'?'/agente':'/dashboard');router.refresh();return;}
+   if(result.authorized){const me=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!me.ok)throw Error('Não foi possível confirmar seu perfil. Atualize a situação.');const profile=await me.json();if(!['admin','supervisor','agent','cadastro','rh'].includes(profile?.user?.role))throw Error('Perfil indisponível. Atualize a situação.');router.replace(profile?.user?.role==='cadastro'?'/cadastros':profile?.user?.role==='rh'?'/reembolsos':profile?.user?.role==='agent'?'/agente':'/dashboard');router.refresh();return;}
    if(!result.request){
     r=await fetch('/api/access-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
     if(!r.ok){const info=await r.json().catch(()=>({}));throw new Error(info.error||'Não foi possível registrar a solicitação.');}
@@ -30,11 +34,12 @@ export default function Aguardando(){
    setSignedIn(true);
    setStatus(result.request?.status||result.request?.request?.status||result.status||'pending');
   }catch(e){setError(e instanceof Error?e.message:'Falha na consulta da solicitação.');}
-  finally{setLoading(false);}
+  finally{refreshFlight.current=false;setLoading(false);}
  }
  useEffect(()=>{void refresh();},[]);
  async function signOut(){
-  await authClient.signOut();router.push('/login');router.refresh();
+  if(logoutFlight.current||refreshFlight.current)return;logoutFlight.current=true;setLeaving(true);setError('');
+  try{const result=await authClient.signOut();if(result.error)throw Error('Não foi possível sair da conta. Tente novamente.');clearBrowserVisitDrafts();router.replace('/login');router.refresh();}catch(e){setError(e instanceof Error?e.message:'Não foi possível sair da conta.')}finally{logoutFlight.current=false;setLeaving(false)}
  }
  const heading=loading?'Verificando sua conta...':!signedIn?'Entre para consultar':status==='rejected'?'Solicitação não aprovada.':error?'Não foi possível consultar.':'Aguardando aprovação.';
  const desc=loading?'Estamos verificando a situação do seu cadastro.':!signedIn?'Entre com o e-mail e a senha utilizados no cadastro para acompanhar sua solicitação.':status==='rejected'?'A administração não autorizou este acesso. Procure um administrador para orientação.':error||'Recebemos sua solicitação. Você terá acesso às ferramentas após a aprovação da administração.';
@@ -48,10 +53,10 @@ export default function Aguardando(){
   <div className="auth-content-action-row">
    {signedIn?
     <>
-     <button type="button" className="auth-submit" disabled={loading} onClick={()=>void refresh()}>
+     <button type="button" className="auth-submit" disabled={loading||leaving} onClick={()=>void refresh()}>
       <RefreshCw size={19} aria-hidden="true"/>{loading?'Verificando...':'Atualizar situação'}
      </button>
-     <button type="button" className="auth-outline-button" onClick={()=>void signOut()}>
+     <button type="button" className="auth-outline-button" disabled={loading||leaving} onClick={()=>void signOut()}>
       <LogOut size={19} aria-hidden="true"/> Sair
      </button>
     </>:
