@@ -15,7 +15,7 @@ const mockStop={id:stopId,establishment_id:'00000000-0000-4000-8000-000000000003
 const fixtures={
  '/api/overview':{totals:{establishments:0,routes:0,visits:0,validated:0,registrations:0,approved_expenses:0},registration_ready:true},
  '/api/admin/prontidao':{ready:false,checks:[{label:'Ambiente sintético',ready:false}]},
- '/api/horizon':{routes:[],events:[],agents:[],stats:{visits_today:0,review_pending:0,unidentified:0,active_routes:0},updated_at:'2026-12-01T12:00:00Z'},
+ '/api/horizon':{routes:[],events:[],agents:[],stats:{visits_today:2,review_pending:1,unidentified:0,active_routes:1,missing_stops:1,routes_without_recent_gps:1,open_visits_over_two_hours:0,productivity:[{name:'Agente sintético',visits:2,companies:2,known_counts:1,workers_reported:7}]},updated_at:'2026-12-01T12:00:00Z'},
  '/api/territorio/malha':{type:'FeatureCollection',features:[]},
  '/api/territorio':{items:[],registration_ready:true},
  '/api/cadastros':{items:[],totals:{pending:0,confirmed:0},hasMore:false},
@@ -80,6 +80,13 @@ try{
     const shell=page.locator(role==='public'?'main':'.app-shell');
     await shell.first().waitFor({state:'visible',timeout:15000});
     await page.waitForTimeout(400);
+    if((role==='admin'||role==='supervisor')&&url==='/dashboard'){
+     const attention=page.getByRole('region',{name:'Atenção operacional'});
+     await attention.getByRole('link',{name:/Endereços pendentes/}).waitFor({state:'visible'});
+     await attention.getByText('Produtividade de hoje',{exact:true}).click();
+     await attention.getByText('Quantidade confirmada em 1 de 2 visitas.',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await attention.getByText('7',{exact:true}).count(),1);
+    }
     if(role==='admin'&&url==='/dashboard'){
      await page.getByRole('button',{name:'Buscar área de trabalho'}).click();
      const search=page.getByRole('dialog',{name:'Ir para uma área'});

@@ -25,9 +25,30 @@ export async function GET(){return withRole(['admin','supervisor'],async()=>{
  sql.query(`select p.agent_id as id,p.route_id,pr.full_name as name,p.last_seen_at,p.accuracy_m,ST_Y(p.last_position::geometry) as lat,ST_X(p.last_position::geometry) as lon
  from agent_live_presence p join app_profiles pr on pr.auth_user_id=p.agent_id join routes r on r.id=p.route_id
  where p.active and pr.is_active and r.status in ('published','in_progress') and p.last_seen_at>now()-interval '2 minutes' and p.last_position is not null order by p.last_seen_at desc limit 150`),
- sql.query(`select (select count(*)::int from visits where checkout_at is not null and (checkout_at at time zone 'America/Sao_Paulo')::date=(now() at time zone 'America/Sao_Paulo')::date) as visits_today,
+ sql.query(`with bounds as (
+ select ((now() at time zone 'America/Sao_Paulo')::date::timestamp at time zone 'America/Sao_Paulo') as day_start,
+ (((now() at time zone 'America/Sao_Paulo')::date+1)::timestamp at time zone 'America/Sao_Paulo') as day_end
+ ), today_visits as (
+ select v.agent_id,v.worker_count,s.establishment_id from visits v join route_stops s on s.id=v.stop_id cross join bounds b
+ where v.checkout_at>=b.day_start and v.checkout_at<b.day_end
+ ), by_agent as (
+ select p.full_name as name,count(*)::int as visits,count(distinct tv.establishment_id)::int as companies,
+ count(tv.worker_count)::int as known_counts,coalesce(sum(tv.worker_count),0)::bigint as workers_reported
+ from today_visits tv join app_profiles p on p.auth_user_id=tv.agent_id
+ group by tv.agent_id,p.full_name order by p.full_name,tv.agent_id limit 50
+ )
+ select (select count(*)::int from today_visits) as visits_today,
  (select count(*)::int from visits where checkout_at is not null and review_status='pending') as review_pending,
  (select count(*)::int from establishments where source='field_discovery' and cnpj is null) as unidentified,
- (select count(*)::int from routes where status='in_progress') as active_routes`)
+ (select count(*)::int from routes where status='in_progress') as active_routes,
+ (select count(*)::int from route_stops s join routes r on r.id=s.route_id join establishments e on e.id=s.establishment_id
+ where r.status in ('published','in_progress') and (e.position is null or (ST_X(e.position::geometry)=0 and ST_Y(e.position::geometry)=0))
+ and not exists(select 1 from visits v where v.stop_id=s.id and v.checkout_at is not null)) as missing_stops,
+ (select count(*)::int from routes r where r.status='in_progress' and not exists (
+ select 1 from agent_live_presence p join app_profiles pr on pr.auth_user_id=p.agent_id
+ where p.route_id=r.id and p.agent_id=r.agent_id and p.active and pr.is_active and p.last_position is not null and p.last_seen_at>now()-interval '2 minutes')) as routes_without_recent_gps,
+ (select count(*)::int from visits v join route_stops s on s.id=v.stop_id join routes r on r.id=s.route_id
+ where r.status in ('published','in_progress') and v.checkout_at is null and v.checkin_at<now()-interval '2 hours') as open_visits_over_two_hours,
+ coalesce((select jsonb_agg(to_jsonb(a) order by a.name) from by_agent a),'[]'::jsonb) as productivity`)
  ]);return {routes,events,agents,stats:stats[0],updated_at:new Date().toISOString()};
 });}

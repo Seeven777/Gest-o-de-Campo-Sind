@@ -22,3 +22,5 @@
 - CI mantém simulações de perda de rede e recuperação de rascunho; implantação de QA continua manual após aprovação do lote.
 
 - Recuperação de fotografia: JPEG temporário somente na memória da tela e vinculado à visita. Reenvio manual após falha ou timeout; sem cache persistente, fila em background ou alegação de envio sem confirmação do servidor. Repetição de chegada recupera o estado real de evidência.
+
+- Central de operações: alertas agregados no servidor (endereços, GPS recente, visitas abertas >2h, validação e CNPJ), e produtividade diária de visitas finalizadas, com soma de trabalhadores informados por visita. GPS ausente não prova ausência do agente. Nenhuma notificação externa/push, avaliação automática ou ranking; a central atualiza a cada 30s quando visível. Falhas ocultam marcadores anteriores e sinalizam dados desatualizados.
