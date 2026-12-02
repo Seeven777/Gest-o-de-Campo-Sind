@@ -14,10 +14,6 @@ export default function Configuracoes(){
  const [data,setData]=useState<Cfg|null>(null),[error,setError]=useState(''),[checks,setChecks]=useState<Check[]|null>(null);
  const [environment,setEnvironment]=useState<'production'|'preview'|'development'|null>(null);
  const [diagnosticError,setDiagnosticError]=useState(false);
- const [routingTest,setRoutingTest]=useState<{ok:boolean;message:string}|null>(null),[testingRouting,setTestingRouting]=useState(false);
- const [blobTest,setBlobTest]=useState<{ok:boolean;message:string}|null>(null),[testingBlob,setTestingBlob]=useState(false);
- async function testBlob(){if(testingBlob)return;setTestingBlob(true);setBlobTest(null);try{const r=await fetch('/api/admin/testar-fotografia',{method:'POST',cache:'no-store'});const d=await r.json();setBlobTest({ok:r.ok&&d.ok===true,message:d.message||d.error||'Teste indisponível.'});}catch{setBlobTest({ok:false,message:'Falha ao consultar o teste.'})}finally{setTestingBlob(false)}}
- async function testRouting(){if(testingRouting)return;setTestingRouting(true);setRoutingTest(null);try{const r=await fetch('/api/admin/testar-roteirizacao',{method:'POST',cache:'no-store'});const d=await r.json();setRoutingTest({ok:r.ok&&d.ok===true,message:d.message||d.error||'Teste indisponível.'});}catch{setRoutingTest({ok:false,message:'Falha ao consultar o teste.'})}finally{setTestingRouting(false)}}
  useEffect(()=>{
   let live=true;
   fetch('/api/configuracoes',{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao carregar perfil.');return d})
@@ -44,9 +40,9 @@ export default function Configuracoes(){
   {data&&<DeviceReadiness agent={data.profile.role==='agent'}/>}
   {data?.administrator&&<>
    <section className="panel" style={{marginBottom:18}}>
-    <div className="panel-title"><div><small>PREPARAÇÃO DO SISTEMA</small><h2>Diagnóstico de liberação</h2></div><Database size={24} color="#d46d24"/></div>
-    <p className="muted">Diagnóstico do banco e dos serviços conectados a este ambiente. Nenhuma alteração é feita sem uma ação de confirmação.{' '}
-     <strong>Ambiente: {environment==='production'?'Produção':environment==='preview'?'Preview / Testes':environment==='development'?'Desenvolvimento':'Identificando...'}</strong></p>
+    <div className="panel-title"><div><small>PREPARAÇÃO DO SISTEMA</small><h2>Estado dos serviços</h2></div><Database size={24} color="#d46d24"/></div>
+    <p className="muted">Consulta de estrutura e configuração do banco e dos serviços conectados a este ambiente. Não executa operações de teste nem altera registros.{' '}
+     <strong>Ambiente: {environment==='production'?'Produção':environment==='preview'?'Homologação':environment==='development'?'Desenvolvimento':'Identificando...'}</strong></p>
     <div style={{display:'grid',gap:9,marginTop:13}}>
      {checks?.map(check=><div key={check.label} style={{display:'flex',alignItems:'center',gap:10,padding:13,border:'1px solid #e6ebe4',borderRadius:11}}>
       {check.ready?<CheckCircle2 color="#278451" size={19}/>:<ShieldAlert color="#cc7829" size={19}/>}
@@ -62,10 +58,8 @@ export default function Configuracoes(){
       :'Confira os serviços e as pendências operacionais abaixo. Aplique migrações somente quando o item correspondente estiver pendente. Não utilize a branch principal para homologação.'}
     </p>}
     {Boolean(checks?.length)&&checks?.every(c=>c.ready)&&<p role="status" style={{fontSize:13,color:'#246d48',marginTop:13,lineHeight:1.55}}>
-     Estrutura do banco compatível. Os acessos e os fluxos de Cadastro e RH ainda precisam de homologação funcional com usuários autorizados.
+     Estrutura e configurações básicas compatíveis. A disponibilidade real dos serviços é confirmada durante a operação.
     </p>}
-    <div style={{display:'grid',gap:8,margin:'16px 0'}}><button type="button" className="button secondary" disabled={testingRouting} onClick={()=>void testRouting()}>{testingRouting?'Testando conexão…':'Testar roteirização real'}</button><small className="muted">Consulta um percurso público fixo, sem utilizar GPS ou registros da equipe.</small>{routingTest&&<p role="status" className={routingTest.ok?'success':'error'}>{routingTest.message}</p>}</div>
-    <div style={{display:'grid',gap:8,margin:'16px 0'}}><button type="button" className="button secondary" disabled={testingBlob} onClick={()=>void testBlob()}>{testingBlob?'Testando armazenamento…':'Testar conexão das fotografias'}</button><small className="muted">Consulta somente leitura. Não envia, modifica ou exclui fotografias.</small>{blobTest&&<p role="status" className={blobTest.ok?'success':'error'}>{blobTest.message}</p>}</div>
     <Link href="/equipes" className="link-inline"><Users size={16}/> Gerenciar usuários e permissões <ArrowRight size={15}/></Link>
    </section>
    <OperationalIssues onChanged={()=>{void fetch('/api/admin/prontidao',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Diagnóstico indisponível');return r.json()}).then(p=>{setChecks(p.checks||[]);setDiagnosticError(false)}).catch(()=>setDiagnosticError(true))}}/>

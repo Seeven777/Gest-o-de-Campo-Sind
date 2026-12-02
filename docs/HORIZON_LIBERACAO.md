@@ -44,3 +44,5 @@
 - Encerramento das ferramentas temporárias: modo simulação removido de todos os ambientes, API rejeita pedidos antigos com HTTP 403. Histórico de registros QA preservado e identificado; nenhum dado excluído. Testes de navegador mantêm GPS e APIs sintéticos, sem caminhos especiais na aplicação.
 
 - Auditoria MVP lote 1: relatórios exportam costs com decimal brasileiro, escape CSV contra fórmulas e mensagens de erro sem navegar para JSON; totais deixam de exibir zero após erro e limite de 100 campanhas explícito. Cadastro copia CNPJ alfanumérico, visitas distinguem falha de lista vazia e exibem apenas rotas publicadas/em andamento, agenda limita consulta a 15s. Sem alteração de permissões ou dados.
+
+- Removidos os botões e endpoints temporários de teste ativo de roteirização e armazenamento de fotos. Configurações preserva a consulta passiva administrativa de estrutura e formato de credenciais, além das pendências operacionais. Testes automatizados passam a exigir ausência desses endpoints e preservação dos serviços normais.
