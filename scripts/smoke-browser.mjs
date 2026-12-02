@@ -88,6 +88,7 @@ try{
     if(u.pathname==='/api/configuracoes'){await route.fulfill({json:{profile:user,administrator:role==='admin',company_count:0,auth_provider:'QA'}});return;}
     if(u.pathname==='/api/rotas'){await route.fulfill({json:{items:role==='agent'?[mockRoute]:[]}});return;}
     if(u.pathname==='/api/access-requests'&&role==='public'){await route.fulfill({status:401,json:{error:'Sem sessão'}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId){await route.fulfill({json:{...fixtures[u.pathname],presence:{active:true,last_seen_at:new Date().toISOString()}}});return;}
     await route.fulfill({json:fixtures[u.pathname]||{items:[],hasMore:false}});
    });
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
