@@ -131,11 +131,20 @@ try{
      await page.getByText('Conversão de teste',{exact:true}).waitFor({state:'visible',timeout:15000});
      await page.waitForFunction(()=>window.__mapCalls.some(x=>x.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01));
      const arrival=page.getByRole('button',{name:'Cheguei ao local',exact:true});await arrival.waitFor({state:'visible'});
-     const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
-     if(size.name==='mobile'){
-      const mapBox=await page.locator('.crew-route-map').boundingBox(),sheet=await page.locator('.crew-bottom-sheet').boundingBox();assert.ok(mapBox&&sheet&&mapBox.height>=90&&mapBox.y+mapBox.height<=sheet.y+3,'Mapa encoberto pelo painel');
-     }
-     await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');
+     const sheet=page.locator('.crew-mapfirst-sheet');
+     assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
+     const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});assert.equal(await discovery.count(),0);
+     assert.equal(await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).count(),0);
+     const mapBox=await page.locator('.crew-route-map').boundingBox(),root=await page.locator('.crew-root').boundingBox(),compact=await sheet.boundingBox();
+     assert.ok(mapBox&&root&&compact&&mapBox.width>=root.width-3&&mapBox.height>=root.height-3,'Mapa não ocupa a tela toda');
+     assert.ok(compact.height<root.height*.36+3,'Painel compacto muito alto');
+     await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'details');
+     await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).waitFor({state:'visible'});
+     await page.getByRole('button',{name:'Mais opções',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'actions');
+     await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
+     await page.getByRole('button',{name:'Liberar o mapa',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
+     await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();await page.getByRole('button',{name:'Mais opções',exact:true}).click();
+     await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
     }
     if(url==='/campo/'+draftRouteId){
