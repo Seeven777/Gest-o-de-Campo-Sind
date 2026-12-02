@@ -28,7 +28,7 @@ test('Validação preserva fotografia, resposta técnica, GPS e botões de decis
 test('Relatórios mostra apenas valores reais e mantém exportação CSV',()=>{
  const page=source('app/relatorios/page.tsx');
  assert.match(page,/fetch\('\/api\/relatorios'/);
- assert.match(page,/href="\/api\/relatorios\?format=csv"/);
+ assert.match(page,/fetch\('\/api\/relatorios\?format=csv'/);assert.match(page,/a\.download='relatorio-campanhas.csv'/);
  assert.match(page,/aria-expanded=\{expanded\}/);
  assert.match(page,/totals=rows.reduce/);
  assert.match(page,/não equivalem necessariamente/);

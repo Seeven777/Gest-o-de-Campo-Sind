@@ -6,7 +6,7 @@ export const dynamic='force-dynamic';export const runtime='nodejs';
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 export async function GET(){
  const u=await currentIdentity();if(!u||!['admin','supervisor'].includes(u.role))return fail('Acesso restrito à central.',403);
- const rows=await db().query(`select v.id,v.checkin_at,v.checkout_at,v.result,v.notes,v.review_status,v.review_notes,
+ const rows=await db().query(`select count(*) over()::int as pending_total,v.id,v.checkin_at,v.checkout_at,v.result,v.notes,v.review_status,v.review_notes,
  v.operating_status,v.signage_status,v.regularity_note,v.address_match,v.pet_activity_match,v.worker_count,v.accuracy_m,
  case when v.checkin_position is not null and e.position is not null then round(ST_Distance(v.checkin_position,e.position)) else null end as distance_m,
  e.legal_name,e.cnpj,e.city,p.full_name as agent_name,
@@ -14,8 +14,8 @@ export async function GET(){
  from visits v join route_stops s on s.id=v.stop_id
  join establishments e on e.id=s.establishment_id
  join app_profiles p on p.auth_user_id=v.agent_id
- where v.checkout_at is not null order by v.created_at desc limit 150`);
- return NextResponse.json({items:rows},{headers:{'Cache-Control':'no-store'}});
+ where v.checkout_at is not null and v.review_status='pending' order by v.checkout_at asc,v.id limit 150`);
+ return NextResponse.json({items:rows,total:Number(rows[0]?.pending_total??0)},{headers:{'Cache-Control':'no-store'}});
 }
 export async function PATCH(req:Request){
  const u=await currentIdentity();if(!u||!['admin','supervisor'].includes(u.role))return fail('Acesso restrito à central.',403);
@@ -38,10 +38,10 @@ export async function PATCH(req:Request){
   where $2='needs_more' and s.id in (select stop_id from changed)
   returning s.route_id
  ), resumed_route as (
-  update routes r set status='in_progress'
+  update routes r set status='published'
   where r.status='completed' and r.id in (select route_id from reopened_stop)
   returning r.id
- )
+ ), changed_company as (
  update establishments e set
  field_status=case
  when $2='approved' and changed.result='located' then 'validated'
@@ -50,10 +50,13 @@ export async function PATCH(req:Request){
  else e.field_status end,
  updated_at=now()
  from changed join route_stops s on s.id=changed.stop_id
- where e.id=s.establishment_id returning e.id`,[id,decision,u.id,reason]);
+ where e.id=s.establishment_id returning e.id
+ ), audited as (
+  insert into audit_logs(actor_id,action,details)
+  select $3,'visit.review',jsonb_build_object('visit_id',$1::uuid,'decision',$2::text) from changed returning id
+ ) select changed.stop_id from changed join audited on true`,[id,decision,u.id,reason]);
  if(!rows.length)return fail('Visita já analisada.',409);
- await db().query('insert into audit_logs(actor_id,action,details) values($1,$2,$3::jsonb)',[u.id,'visit.review',JSON.stringify({visit_id:id,decision})]);
  let cleanup={removed:0,failed:0};
- if(decision!=='needs_more')cleanup=await purgeVisitEvidence(id);
+ if(decision!=='needs_more'){try{cleanup=await purgeVisitEvidence(id)}catch{cleanup={removed:0,failed:1}}}
  return NextResponse.json({ok:true,photo_deleted:cleanup.removed>0,cleanup_pending:cleanup.failed>0});
 }
