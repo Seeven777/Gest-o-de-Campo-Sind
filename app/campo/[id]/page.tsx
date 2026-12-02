@@ -580,12 +580,12 @@ function CampoGuiadoSession({id}:{id:string}){
  }
 
  return <Portal title="Minha jornada" subtitle="Percurso de trabalho" immersive>
-  <main className={'crew-root crew-journey crew-motion-ui'+(driving?' crew-is-moving':'')+((stage==='photo'||stage==='questions')?' crew-form-screen':'')}
+  <main className={'crew-root crew-journey crew-motion-ui'+(driving?' crew-is-moving':'')+((stage==='photo'||stage==='questions')?' crew-form-screen':'')+((stage==='travel'&&!sentScreen)?' crew-navigation-mode':'')}
     aria-label="Jornada do agente em campo">
    <div className="crew-route-map">
     {plan?<FieldNavigationMap plan={plan} targetId={current?.id} current={position}
       follow={follow} immersive completedIds={ordered.filter(s=>!!s.checkout_at).map(s=>s.id)}
-      recenterToken={recenterToken} fitToken={fitToken} activeLeg={stage==='travel'?leg:null} onManualPan={()=>setFollow(false)}/>:
+      recenterToken={recenterToken} fitToken={fitToken} activeLeg={stage==='travel'?leg:null} navigationMode={stage==='travel'&&!sentScreen} roadProjection={routeGpsReady?navigationStatus?.roadProjection:null} nextManeuver={routeGpsReady?nextTurn:null} distanceToTurn={routeGpsReady?navigationStatus?.distanceToTurn:null} onManualPan={()=>setFollow(false)}/>:
       <div className="crew-map-placeholder" aria-hidden="true"><RouteIcon size={68}/></div>}
    </div>
    <div className="crew-map-wash" aria-hidden="true"/>
@@ -629,7 +629,7 @@ function CampoGuiadoSession({id}:{id:string}){
       distanceKind={navigationStatus?.remainingRoadM!=null?'pela rota':'em linha reta'} etaLabel={navigationStatus?.remainingSeconds!=null?Math.max(1,Math.ceil(navigationStatus.remainingSeconds/60))+' min estimados':undefined} wazeUrl={wazeLink}
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
       gpsMessage={gpsAccuracyText} routingMessage={legError} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
-      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}}
+      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}} following={follow} onFollowRoute={()=>{setFollow(true);setRecenterToken(n=>n+1)}}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
