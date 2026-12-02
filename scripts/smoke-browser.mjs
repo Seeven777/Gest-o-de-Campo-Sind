@@ -16,7 +16,7 @@ const mockStop={id:stopId,establishment_id:'00000000-0000-4000-8000-000000000003
 const navigationStop={...mockStop,lat:-23.10,lon:-46.63,trade_name:'Empresa distante (fixture)'};
 const navigationPlan={order:[stopId],points:[{id:stopId,lat:navigationStop.lat,lon:navigationStop.lon}],geometry:{type:'LineString',coordinates:[]}};
 const fixtures={
- '/api/overview':{totals:{establishments:0,routes:0,visits:0,validated:0,registrations:0,approved_expenses:0},registration_ready:true},
+ '/api/overview':{totals:{establishments:0,routes:0,visits:0,validated:0,registrations:0,approved_expenses:0},registration_ready:true,role:'admin'},
  '/api/admin/prontidao':{ready:false,checks:[{label:'Ambiente sintético',ready:false}]},
  '/api/horizon':{routes:[],events:[],agents:[],stats:{visits_today:2,review_pending:1,unidentified:0,active_routes:1,missing_stops:1,routes_without_recent_gps:1,open_visits_over_two_hours:0,productivity:[{name:'Agente sintético',visits:2,companies:2,known_counts:1,workers_reported:7}]},updated_at:'2026-12-01T12:00:00Z'},
  '/api/territorio/malha':{type:'FeatureCollection',features:[]},
@@ -51,6 +51,8 @@ try{
    const context=await browser.newContext({viewport:{width:size.width,height:size.height},hasTouch:!!size.tablet||size.name==='mobile',locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
    // Expense transitions below are simulated in this browser context only.
    const financeCase=role==='rh'&&url==='/reembolsos';
+   const identityCase=role==='admin'&&url==='/empresas';
+   let identityCnpj=null,identityAttempts=0;const identityId=mockStop.establishment_id;
    let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
    const financeActions=[];
    const navigationCase=role==='agent'&&url==='/campo/'+navigationRouteId;
@@ -69,6 +71,12 @@ try{
     const request=route.request(),u=new URL(request.url());
     if(u.origin!==origin){await route.abort();return;}
     if(!u.pathname.startsWith('/api/')){await route.continue();return;}
+    if(identityCase&&u.pathname==='/api/companies'&&request.method()==='GET'){await route.fulfill({json:{items:[{id:identityId,cnpj:identityCnpj,legal_name:'Empresa demonstrativa',trade_name:'Pet QA',city:'São Paulo',state:'SP',field_status:'pending',registration_state:'pending'}],hasMore:false}});return;}
+    if(identityCase&&u.pathname==='/api/companies/identity'&&request.method()==='PATCH'){
+     const d=request.postDataJSON();assert.equal(d.id,identityId);assert.equal(d.cnpj,'04252011000110');identityAttempts++;
+     if(identityAttempts===1){await route.fulfill({status:409,json:{error:'Este CNPJ já existe na base.'}});return;}
+     identityCnpj=d.cnpj;await route.fulfill({json:{ok:true,cnpj:identityCnpj}});return;
+    }
     if(financeCase&&u.pathname==='/api/despesas'&&request.method()==='PATCH'){
      const d=request.postDataJSON();
      const review=d.action==='review'&&expense.approval_status==='submitted'&&d.recipient_checked===true&&d.accounting_checked===true&&d.invoice_issuer_cnpj?.length===14&&d.archive_reference&&d.accounting_reference;
@@ -108,6 +116,16 @@ try{
     const shell=page.locator(role==='public'?'main':'.app-shell');
     await shell.first().waitFor({state:'visible',timeout:15000});
     await page.waitForTimeout(400);
+    if(identityCase){
+     const trigger=page.getByRole('button',{name:'Identificar CNPJ',exact:true});await trigger.waitFor({state:'visible'});await trigger.scrollIntoViewIfNeeded();await trigger.click();
+     const dialog=page.getByRole('dialog',{name:'Identificar CNPJ'});await dialog.waitFor({state:'visible'});
+     assert.equal(await dialog.evaluate(el=>el.matches(':modal')),true);
+     const input=dialog.getByRole('textbox',{name:'CNPJ confirmado'});assert.equal(await input.evaluate(el=>el===document.activeElement),true);
+     await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await trigger.click();await dialog.waitFor({state:'visible'});
+     await input.fill('00000000000000');await dialog.getByRole('button',{name:'Confirmar CNPJ'}).click();await dialog.getByRole('alert').waitFor();assert.equal(identityAttempts,0);
+     await input.fill('04.252.011/0001-10');await dialog.getByRole('button',{name:'Confirmar CNPJ'}).click();await dialog.getByText('Este CNPJ já existe na base.',{exact:true}).waitFor();
+     await dialog.getByRole('button',{name:'Confirmar CNPJ'}).click();await dialog.waitFor({state:'hidden'});await page.getByText('CNPJ identificado: 04.252.011/0001-10',{exact:true}).waitFor();assert.equal(identityAttempts,2);assert.equal(await trigger.count(),0);
+    }
     if((role==='admin'||role==='supervisor')&&url==='/dashboard'){
      const attention=page.getByRole('region',{name:'Atenção operacional'});
      await attention.getByRole('link',{name:/Endereços pendentes/}).waitFor({state:'visible'});
