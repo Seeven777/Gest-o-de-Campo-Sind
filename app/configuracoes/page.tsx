@@ -13,27 +13,27 @@ const roleNames:Record<string,string>={admin:'Administrador',supervisor:'Supervi
 export default function Configuracoes(){
  const [data,setData]=useState<Cfg|null>(null),[error,setError]=useState(''),[checks,setChecks]=useState<Check[]|null>(null);
  const [environment,setEnvironment]=useState<'production'|'preview'|'development'|null>(null);
- const [diagnosticError,setDiagnosticError]=useState(false);
+ const [diagnosticError,setDiagnosticError]=useState(false),[retry,setRetry]=useState(0);
  useEffect(()=>{
-  let live=true;
-  fetch('/api/configuracoes',{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao carregar perfil.');return d})
-   .then(d=>{if(live)setData(d);if(d.administrator){
-    fetch('/api/admin/prontidao',{cache:'no-store'}).then(async r=>{
+  let live=true;setData(null);setError('');setChecks(null);setDiagnosticError(false);setEnvironment(null);
+  fetch('/api/configuracoes',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao carregar perfil.');return d})
+   .then(d=>{if(!live)return;setData(d);if(d.administrator){
+    fetch('/api/admin/prontidao',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async r=>{
      if(!r.ok)throw Error('Diagnóstico indisponível.');
      return r.json();
     }).then(p=>{if(live){setChecks(p.checks||[]);setEnvironment(p.environment||'development')}})
      .catch(()=>{if(live)setDiagnosticError(true)});
    }}).catch(e=>{if(live)setError(e instanceof Error?e.message:'Dados indisponíveis.')});
   return()=>{live=false};
- },[]);
+ },[retry]);
  return <Portal title={data?.administrator?'Configurações e acesso':'Meu perfil'} subtitle="Identidade, permissões e preparação dos recursos da plataforma.">
   <StudioPageBanner eyebrow="CONTA & SEGURANÇA" title="Seu espaço, suas permissões." description="Consulte seus dados e as condições de acesso à plataforma." icon={Database}/>
-  {error&&<p className="error" role="alert">{error}</p>}
+  {error&&<div className="error" role="alert">{error} <button type="button" className="button secondary" onClick={()=>setRetry(v=>v+1)}>Tentar novamente</button></div>}
   <section className="panel" style={{marginBottom:18}}>
    <div className="panel-title"><div><small>IDENTIFICAÇÃO</small><h2>Sua conta</h2></div></div>
    <div className="studio-profile-identity">
     <span className="studio-profile-avatar" aria-hidden="true">{data?.profile.name?.charAt(0).toUpperCase()||'—'}</span>
-    <div><strong>{data?.profile.name||'Carregando perfil...'}</strong><small>{data?.profile.email||'E-mail não disponível'}</small><span className="pill">{roleNames[data?.profile.role||'']||data?.profile.role||'Cargo indisponível'}</span></div>
+    <div><strong>{data?.profile.name||(error?'Perfil indisponível':'Carregando perfil...')}</strong><small>{data?.profile.email||'E-mail não disponível'}</small><span className="pill">{roleNames[data?.profile.role||'']||data?.profile.role||'Cargo indisponível'}</span></div>
    </div>
    <p className="muted">As permissões são definidas pela administração. A recuperação de senha utiliza o fluxo seguro de autenticação.</p>
   </section>
@@ -62,7 +62,7 @@ export default function Configuracoes(){
     </p>}
     <Link href="/equipes" className="link-inline"><Users size={16}/> Gerenciar usuários e permissões <ArrowRight size={15}/></Link>
    </section>
-   <OperationalIssues onChanged={()=>{void fetch('/api/admin/prontidao',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Diagnóstico indisponível');return r.json()}).then(p=>{setChecks(p.checks||[]);setDiagnosticError(false)}).catch(()=>setDiagnosticError(true))}}/>
+   <OperationalIssues onChanged={()=>{void fetch('/api/admin/prontidao',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async r=>{if(!r.ok)throw Error('Diagnóstico indisponível');return r.json()}).then(p=>{setChecks(p.checks||[]);setDiagnosticError(false)}).catch(()=>{setChecks(null);setDiagnosticError(true)})}}/>
    <section className="panel">
     <div className="panel-title"><div><small>OPERAÇÃO</small><h2>Empresas e conferência sindical</h2></div></div>
     <p className="muted">Empresas na base operacional: <strong>{data.company_count??'—'}</strong></p>
