@@ -14,3 +14,21 @@
 - Produção: verificar backup recuperável e autorização específica antes da migração 010; preparar build com variáveis de produção, sem atribuir domínio; homologar o candidato e promover sem reconstrução apenas após aceite. Registrar deployment anterior para rollback. Não importar registros do QA para produção.
 
 - A branch `feat/campo-ux-v2-20261201` tem deploy automático desativado no `vercel.json` (`git.deploymentEnabled`). A CI continua em cada push; solicitar deployment manual de Preview com o SHA aprovado somente quando o código funcional ou configuração de execução mudar. Não alterar a regra de produção. Correções exclusivas de testes não exigem novo build na Vercel. Registrar o SHA do runtime e o SHA da CI separadamente quando diferirem apenas em testes/documentação/configuração de deploy.
+
+## Preparação pré-piloto
+- Manifesto e ícones locais habilitam a adição à tela inicial em navegadores compatíveis. Não há service worker de cache, sincronização em segundo plano ou operação offline integral; evitar cache de dados operacionais e fotos privadas.
+- Configurações apresenta orientações de instalação e teste local de disponibilidade de recursos do dispositivo, sem solicitar permissões nem transmitir GPS.
+- Busca rápida (Ctrl/Cmd+K) lista somente as áreas do perfil; não é pesquisa global de registros. O aviso de rede usa o estado informado pelo navegador, não certifica conexão com o servidor.
+- CI mantém simulações de perda de rede e recuperação de rascunho; implantação de QA continua manual após aprovação do lote.
+
+- Recuperação de fotografia: JPEG temporário somente na memória da tela e vinculado à visita. Reenvio manual após falha ou timeout; sem cache persistente, fila em background ou alegação de envio sem confirmação do servidor. Repetição de chegada recupera o estado real de evidência.
+
+- Central de operações: alertas agregados no servidor (endereços, GPS recente, visitas abertas >2h, validação e CNPJ), e produtividade diária de visitas finalizadas, com soma de trabalhadores informados por visita. GPS ausente não prova ausência do agente. Nenhuma notificação externa/push, avaliação automática ou ranking; a central atualiza a cada 30s quando visível. Falhas ocultam marcadores anteriores e sinalizam dados desatualizados.
+
+- Economia e integridade de localização: ping somente com fix GPS de até 30 segundos, sem fila paralela e sem envio offline. Timeout de 35s nas mutações JSON; repetir operações idempotentes apenas após conferir a resposta. Central agenda próxima consulta após terminar a atual: 30s com atividade, 60s sem atividade, 60–120s após falhas, suspensa fora da aba visível/sem rede. Retorno de conexão dispara nova consulta. Não é uma medição de economia em produção.
+
+- Mapa do motorista: câmera local em modo navegação, zoom por precisão/velocidade/distância da próxima manobra; visão geral sob demanda e retorno explícito. Trajeto restante destacado apenas quando GPS corresponde à geometria; sem manobra inventada. Base clara e layout de retrato com mapa separado dos controles. Validar em dispositivo real parado; Waze permanece alternativa.
+
+- Integridade pré-piloto: registro de paradas usa transação serializada por agente/rota, com chave idempotente; pings de GPS rejeitam timestamp ausente, antigo (>45 s) ou futuro (>5 s), revalidam vínculo e perfil no update. Nenhum índice/migração adicional. A hora do dispositivo é informada pelo cliente; a validação não certifica coordenadas.
+
+- Acabamento visual: contraste explícito do menu Mais, alvos de toque de 44px, campos de 16px em dispositivos de toque, ajustes de espaçamento/central em tablet, estado acessível da navegação lateral. Smoke adiciona recortes de tablet 820×1180 e 1180×820 nos fluxos prioritários e verifica contraste do menu. Nenhuma regra de negócio ou banco alterados.

@@ -3,6 +3,8 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useParams,useRouter} from 'next/navigation';
 import {Portal} from '@/components/portal';
+import {ConnectionNotice} from '@/components/connection-notice';
+import {canTransmitGps} from '@/lib/operation-pacing';
 import {parseWorkerAnswer} from '@/lib/field-discovery';
 import {decodeVisitDraft,visitDraftKey} from '@/lib/visit-draft';
 import {hasUsableAddress,hasCoordinates,addressOnlyPlan} from '@/lib/horizon-field';
@@ -67,7 +69,7 @@ async function apiResponse<T extends {error?:string}>(response:Response):Promise
  catch{throw Error('A resposta do servidor foi inválida (HTTP '+response.status+'). Tente novamente.')}
 }
 const send=async<T extends {error?:string}={error?:string;ok?:boolean}>(path:string,body:unknown):Promise<T>=>{
- const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(35000)});
  const data=await apiResponse<T>(r);
  if(!r.ok)throw Error(data.error||'Não foi possível concluir a operação.');return data;
 };
@@ -212,9 +214,11 @@ function CampoGuiadoSession({id}:{id:string}){
  const [rerouteToken,setRerouteToken]=useState(0),[fitToken,setFitToken]=useState(0);
  const rerouteGate=useRef({key:'',first:0,last:0,samples:0});
  const sentAt=useRef(0),positionRef=useRef<CurrentPosition|null>(null),positionUpdatedAt=useRef(0);
- const wazeHandoffAt=useRef(0);
+ const wazeHandoffAt=useRef(0),gpsPingFlight=useRef(false);
  // Travas imediatas: um segundo toque pode ocorrer antes do React aplicar busy.
  const visitMutation=useRef(false),photoUpload=useRef(false);
+ const pendingPhoto=useRef<{visitId:string;file:File}|null>(null);
+ const [retryPhotoVisit,setRetryPhotoVisit]=useState<string|null>(null);
  const cacheKey='sind-jornada-plan:'+id;
  async function reload(){
   const r=await fetch('/api/campo/'+encodeURIComponent(id),{cache:'no-store'});
@@ -254,6 +258,7 @@ function CampoGuiadoSession({id}:{id:string}){
  // Resume a checked-in visit before advancing to another company after reload.
  const current=ordered.find(x=>x.checkin_at&&!x.checkout_at)||ordered.find(x=>!x.checkout_at);
  const activeIndex=current?ordered.indexOf(current)+1:ordered.length;
+ const canRetryPhoto=!!current?.visit_id&&retryPhotoVisit===current.visit_id;
  const stage=!data?'loading':!current?'done':current.checkin_at?(current.has_photo?'questions':'photo'):!plan?'prepare':!started?'ready':'travel';
  const draftKey=stage==='questions'?visitDraftKey(data?.route.agent_id,id,current?.visit_id):null;
  const draftReady=!draftKey||hydratedDraft===draftKey;
@@ -305,6 +310,7 @@ function CampoGuiadoSession({id}:{id:string}){
   if(stage!=='travel'||!started||!currentStopId||!target||!havePosition||!routeOriginReady){setLegBusy(false);return}
   const p=positionRef.current;
   if(!p)return;
+  if(!navigator.onLine){setLegBusy(false);setLegError('Sem conexão. Use o percurso disponível ou tente recalcular quando a internet voltar.');return;}
   const ctrl=new AbortController();
   let alive=true;
   setLeg(null);setLegError('');setLegBusy(true);
@@ -383,7 +389,10 @@ function CampoGuiadoSession({id}:{id:string}){
    positionRef.current=fix;positionUpdatedAt.current=fix.timestamp||Date.now();
    setLastGpsAt(positionUpdatedAt.current);setPosition(fix);setGpsIssue(false);
    setNotice('Sinal GPS atualizado. Confirme a chegada somente na empresa, com o veículo parado.');
-   void send('/api/campo/localizacao',{action:'ping',route_id:id,...fix}).catch(()=>{});
+   if(navigator.onLine&&canTransmitGps(fix.timestamp,wallTime())&&!gpsPingFlight.current){
+    gpsPingFlight.current=true;sentAt.current=wallTime();
+    void send('/api/campo/localizacao',{action:'ping',route_id:id,...fix}).catch(()=>{}).finally(()=>{gpsPingFlight.current=false});
+   }
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível melhorar o GPS.');}
   finally{setBusy(false)}
  }
@@ -396,12 +405,18 @@ function CampoGuiadoSession({id}:{id:string}){
  useEffect(()=>{
   if(!started||!navigator.geolocation)return;
   let watch:number|undefined,alive=true;
+  const transmit=(p:CurrentPosition)=>{
+   const now=Date.now();
+   if(!alive||document.visibilityState!=='visible'||!navigator.onLine||gpsPingFlight.current||now-sentAt.current<20000||!canTransmitGps(p.timestamp,now))return;
+   gpsPingFlight.current=true;sentAt.current=now;
+   void send('/api/campo/localizacao',{action:'ping',route_id:id,...p})
+    .catch(e=>{if(alive)setError(e instanceof Error?e.message:'GPS desconectado.')})
+    .finally(()=>{gpsPingFlight.current=false});
+  };
   const ping=(p:CurrentPosition)=>{
    positionRef.current=p;positionUpdatedAt.current=p.timestamp||Date.now();rememberGps(p);setLastGpsAt(positionUpdatedAt.current);setPosition(p);setGpsIssue(false);
    setError(old=>/GPS|localizaç|permissão|navegador/i.test(old)?'':old);
-   if(Date.now()-sentAt.current<20000)return;
-   sentAt.current=Date.now();
-   void send('/api/campo/localizacao',{action:'ping',route_id:id,...p}).catch(e=>setError(e instanceof Error?e.message:'GPS desconectado.'));
+   transmit(p);
   };
   const resume=()=>{
    if(document.visibilityState==='visible'&&watch===undefined){
@@ -425,12 +440,10 @@ function CampoGuiadoSession({id}:{id:string}){
    }
   };
   resume();document.addEventListener('visibilitychange',resume);
-  const heartbeat=window.setInterval(()=>{
-   if(document.visibilityState!=='visible'||!positionRef.current||Date.now()-sentAt.current<18000)return;
-   sentAt.current=Date.now();
-   void send('/api/campo/localizacao',{action:'ping',route_id:id,...positionRef.current}).catch(()=>{});
-  },25000);
-  return()=>{alive=false;document.removeEventListener('visibilitychange',resume);window.clearInterval(heartbeat);if(watch!==undefined)navigator.geolocation.clearWatch(watch)};
+  const heartbeat=window.setInterval(()=>{if(positionRef.current)transmit(positionRef.current)},25000);
+  const reconnect=()=>{if(document.visibilityState==='visible'){if(positionRef.current)transmit(positionRef.current);resume();}};
+  window.addEventListener('online',reconnect);
+  return()=>{alive=false;document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',reconnect);window.clearInterval(heartbeat);if(watch!==undefined)navigator.geolocation.clearWatch(watch)};
  },[started,id,gpsRestart]);
  useEffect(()=>{
   if(!started)return;
@@ -458,31 +471,43 @@ function CampoGuiadoSession({id}:{id:string}){
    }
    if(fix.speed!=null&&fix.speed>1.8&&fix.accuracy<=100)throw Error('Pare o veículo em segurança antes de registrar a chegada.');
    setArrivalPhase('saving');
-   const result=await send<{id?:string;error?:string}>('/api/campo/visita',{action:'arrive',stop_id:stopId,...fix});
+   const result=await send<{id?:string;error?:string;has_photo?:boolean}>('/api/campo/visita',{action:'arrive',stop_id:stopId,...fix});
    if(!result.id||!/^[0-9a-f-]{36}$/i.test(result.id))throw Error('O servidor não confirmou o registro. Atualize sua jornada antes de tentar novamente.');
    // A API já confirmou o check-in. Atualize somente esta parada, sem novo GET bloqueante.
    const visitId=result.id;
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
-    stop.id===stopId?{...stop,visit_id:visitId,checkin_at:new Date().toISOString(),has_photo:false}:stop
+    stop.id===stopId?{...stop,visit_id:visitId,checkin_at:new Date().toISOString(),has_photo:result.has_photo===true}:stop
    )}:previous);
-   setNotice('Chegada registrada! Agora tire uma foto da fachada.');
+   setNotice(result.has_photo===true?'Chegada e fotografia já confirmadas. Continue o questionário.':'Chegada registrada! Agora tire uma foto da fachada.');
   }catch(e){if((e as GpsFailure)?.geoCode!==undefined)setGpsIssue(true);setError(e instanceof Error?e.message:'Não foi possível registrar a chegada.')}
   finally{visitMutation.current=false;setArrivalPhase(null);setBusy(false)}
  }
  async function uploadPhoto(file:File|undefined){
-  if(!file||!current?.visit_id||photoUpload.current)return;
+  if(!current?.visit_id||photoUpload.current)return;
+  const uploadedId=current.visit_id;
+  if(!file&&pendingPhoto.current?.visitId!==uploadedId)return;
   photoUpload.current=true;setPhotoBusy(true);setError('');setNotice('');
   try{
-   const jpeg=await compressedPhoto(file),form=new FormData();form.append('visit_id',current.visit_id);form.append('photo',jpeg);
-   const r=await fetch('/api/campo/foto',{method:'POST',body:form}),d=await apiResponse<{error?:string}>(r);
-   if(!r.ok)throw Error(d.error||'Não foi possível enviar a foto.');
-   // O upload confirmado é suficiente para liberar o questionário sem esperar outra consulta.
-   const uploadedId=current.visit_id;
+   // JPEG permanece apenas em memória desta tela e vinculado à visita atual.
+   if(file){const jpeg=await compressedPhoto(file);pendingPhoto.current={visitId:uploadedId,file:jpeg};setRetryPhotoVisit(uploadedId);}
+   const pending=pendingPhoto.current;
+   if(!pending||pending.visitId!==uploadedId)throw Error('Selecione uma fotografia da fachada.');
+   if(!navigator.onLine)throw Error('Sem conexão. A foto está nesta tela; tente enviar quando a internet voltar.');
+   const form=new FormData();form.append('visit_id',uploadedId);form.append('photo',pending.file);
+   const ctrl=new AbortController(),timer=window.setTimeout(()=>ctrl.abort(),35000);
+   try{
+    const r=await fetch('/api/campo/foto',{method:'POST',body:form,signal:ctrl.signal,cache:'no-store'});
+    const d=await apiResponse<{error?:string;ok?:boolean}>(r);
+    if(!r.ok||d.ok!==true)throw Error(d.error||'O servidor não confirmou o recebimento da foto.');
+   }finally{window.clearTimeout(timer)}
+   pendingPhoto.current=null;setRetryPhotoVisit(null);
    setData(previous=>previous?{...previous,stops:previous.stops.map(stop=>
     stop.visit_id===uploadedId?{...stop,has_photo:true}:stop
    )}:previous);
    setNotice('Foto recebida e protegida. Responda às perguntas para concluir.');
-  }catch(e){setError(e instanceof Error?e.message:'Erro no envio da fotografia.')}
+  }catch(e){
+   setError(e instanceof DOMException&&e.name==='AbortError'?'O envio demorou demais. Tente novamente para confirmar a mesma foto.':e instanceof Error?e.message:'Erro no envio da fotografia.');
+  }
   finally{photoUpload.current=false;setPhotoBusy(false)}
  }
  async function finish(){
@@ -555,15 +580,16 @@ function CampoGuiadoSession({id}:{id:string}){
  }
 
  return <Portal title="Minha jornada" subtitle="Percurso de trabalho" immersive>
-  <main className={'crew-root crew-journey crew-motion-ui'+(driving?' crew-is-moving':'')+((stage==='photo'||stage==='questions')?' crew-form-screen':'')}
+  <main className={'crew-root crew-journey crew-motion-ui'+(driving?' crew-is-moving':'')+((stage==='photo'||stage==='questions')?' crew-form-screen':'')+((stage==='travel'&&!sentScreen)?' crew-navigation-mode':'')}
     aria-label="Jornada do agente em campo">
    <div className="crew-route-map">
     {plan?<FieldNavigationMap plan={plan} targetId={current?.id} current={position}
       follow={follow} immersive completedIds={ordered.filter(s=>!!s.checkout_at).map(s=>s.id)}
-      recenterToken={recenterToken} fitToken={fitToken} activeLeg={stage==='travel'?leg:null} onManualPan={()=>setFollow(false)}/>:
+      recenterToken={recenterToken} fitToken={fitToken} activeLeg={stage==='travel'?leg:null} navigationMode={stage==='travel'&&!sentScreen} roadProjection={routeGpsReady?navigationStatus?.roadProjection:null} nextManeuver={routeGpsReady?nextTurn:null} distanceToTurn={routeGpsReady?navigationStatus?.distanceToTurn:null} onManualPan={()=>setFollow(false)}/>:
       <div className="crew-map-placeholder" aria-hidden="true"><RouteIcon size={68}/></div>}
    </div>
    <div className="crew-map-wash" aria-hidden="true"/>
+   {stage!=='photo'&&stage!=='questions'&&<div className="crew-connection-overlay"><ConnectionNotice compact/></div>}
    {stage!=='travel'&&<Link className="crew-session-button" href="/agente" aria-label="Voltar para minhas rotas" title="Minhas rotas"><ArrowLeft size={20}/></Link>}
    <div className="crew-top-badge">
     {stage==='photo'?'CHEGADA REGISTRADA':stage==='questions'?'VISITA EM ANDAMENTO':
@@ -603,7 +629,7 @@ function CampoGuiadoSession({id}:{id:string}){
       distanceKind={navigationStatus?.remainingRoadM!=null?'pela rota':'em linha reta'} etaLabel={navigationStatus?.remainingSeconds!=null?Math.max(1,Math.ceil(navigationStatus.remainingSeconds/60))+' min estimados':undefined} wazeUrl={wazeLink}
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
       gpsMessage={gpsAccuracyText} routingMessage={legError} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
-      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}}
+      roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}} following={follow} onFollowRoute={()=>{setFollow(true);setRecenterToken(n=>n+1)}}
       onArrive={()=>setArrivalDialog(true)}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
@@ -629,6 +655,7 @@ function CampoGuiadoSession({id}:{id:string}){
     </div>}
    {(stage==='photo'||stage==='questions')&&!sentScreen&&<section key={'form-'+stage+'-'+current?.id} className="crew-form-panel crew-animated-form" aria-label="Informações da visita">
     <div className="crew-form-inner horizon-visit-form" key={stage}>
+     <ConnectionNotice/>
      {stage==='photo'&&<>
       <div className="crew-photo-preview"><Camera size={65}/><strong>FOTO DA FACHADA</strong>
        <p>Mostre o local e a identificação da empresa, quando visível.</p></div>
@@ -637,6 +664,7 @@ function CampoGuiadoSession({id}:{id:string}){
        <small>{[current?.street,current?.street_number,current?.city].filter(Boolean).join(', ')}</small>
       </div>
       <p className="crew-photo-note">Mesmo que a empresa não seja localizada, fotografe o endereço visitado. Evite pessoas e documentos na imagem.</p>
+      {canRetryPhoto&&!photoBusy&&<p className="horizon-draft-status" role="status">Foto preparada nesta tela. Não feche ou recarregue antes de confirmar o envio.</p>}
       {error&&<p className="crew-inline-error" role="alert">{error}</p>}
       {notice&&<p className="crew-inline-info">{notice}</p>}
      </>}
@@ -677,11 +705,13 @@ function CampoGuiadoSession({id}:{id:string}){
      </>}
     </div>
     <footer className="crew-form-footer">
-     {stage==='photo'?<label className={'crew-primary crew-file-action'+(photoBusy?' crew-disabled':'')}>
-       <Camera size={21}/>{photoBusy?'ENVIANDO FOTO...':'ENVIAR FOTO'}
+     {stage==='photo'?<div className="horizon-photo-actions">
+      {canRetryPhoto&&<button type="button" className="crew-primary" disabled={photoBusy} onClick={()=>void uploadPhoto(undefined)}>{photoBusy?'ENVIANDO FOTO...':'TENTAR ENVIAR A MESMA FOTO'} <RotateCcw size={20}/></button>}
+      <label className={(canRetryPhoto?'horizon-photo-replace':'crew-primary crew-file-action')+(photoBusy?' crew-disabled':'')}>
+       <Camera size={21}/>{canRetryPhoto?'Tirar outra foto':photoBusy?'ENVIANDO FOTO...':'ENVIAR FOTO'}
        <input type="file" accept="image/*" capture="environment" disabled={photoBusy}
-        onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadPhoto(file)}}/>
-      </label>:
+        onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadPhoto(file)}}/>
+      </label></div>:
       <div className="crew-form-navigation">
        <button type="button" className="crew-primary" disabled={busy||!draftReady||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
         onClick={()=>void finish()}>{busy?'Enviando…':'Concluir visita'} <ArrowRight size={18}/></button>

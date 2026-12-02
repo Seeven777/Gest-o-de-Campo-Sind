@@ -15,9 +15,9 @@ test('chegada impede duplicação entre toques anteriores ao render',()=>{
 });
 test('foto só tem um upload pendente por visita no tablet',()=>{
  const part=page.slice(page.indexOf('async function uploadPhoto('),page.indexOf('async function finish('));
- assert.match(part,/if\(!file\|\|!current\?\.visit_id\|\|photoUpload\.current\)return/);
+ assert.match(part,/if\(!current\?\.visit_id\|\|photoUpload\.current\)return/);
  assert.match(part,/photoUpload\.current=true;setPhotoBusy\(true\)/);
- assert.match(part,/form\.append\('visit_id',current\.visit_id\)/);
+ assert.match(part,/form\.append\('visit_id',uploadedId\)/);
  assert.match(part,/finally\{photoUpload\.current=false;setPhotoBusy\(false\)\}/);
 });
 test('envio das respostas impede duplicação e conserva respostas em falha',()=>{
@@ -34,4 +34,9 @@ test('servidor mantém defesa idempotente independentemente da interface',()=>{
  assert.match(visit,/already_registered:true/);
  assert.match(visit,/s\.status='pending'/);
  assert.match(photo,/already_uploaded:true/);
+});
+
+test('foto em memória vinculada à visita, com retry explícito e confirmação antes de avançar',()=>{
+ const part=page.slice(page.indexOf('async function uploadPhoto('),page.indexOf('async function finish('));
+ assert.match(part,/pendingPhoto\.current=\{visitId:uploadedId,file:jpeg\}/);assert.match(part,/pending\.visitId!==uploadedId/);assert.match(part,/d\.ok!==true/);assert.match(part,/pendingPhoto\.current=null/);assert.doesNotMatch(part,/sessionStorage|localStorage|indexedDB/);assert.match(page,/TENTAR ENVIAR A MESMA FOTO/);assert.match(page,/has_photo:result\.has_photo===true/);
 });

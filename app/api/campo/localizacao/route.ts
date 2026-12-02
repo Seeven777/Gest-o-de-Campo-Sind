@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {currentIdentity} from '@/lib/access';
 import {db} from '@/lib/db';
+import {canAcceptGpsPing} from '@/lib/operation-pacing';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 const bad=(error:string,status=400)=>NextResponse.json({error},{status,headers:{'Cache-Control':'no-store'}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,14 +76,19 @@ export async function POST(req:Request){
   return NextResponse.json({active:true});
  }
  if(action!=='ping')return bad('Ação inválida.');
+ if(!canAcceptGpsPing(d.timestamp,Date.now()))return bad('GPS desatualizado. Aguarde uma nova localização.',422);
  const rows=await db().query(`update agent_live_presence set last_seen_at=now(),
   last_position=ST_SetSRID(ST_MakePoint($4,$3),4326)::geography,accuracy_m=$5,updated_at=now()
   where agent_id=$1 and route_id=$2 and active=true and last_seen_at>now()-interval '15 minutes'
-  and (last_seen_at is null or last_seen_at<now()-interval '10 seconds') returning agent_id`,
+  and (last_seen_at is null or last_seen_at<now()-interval '10 seconds')
+  and exists(select 1 from routes r where r.id=$2 and r.agent_id=$1 and r.status in ('published','in_progress'))
+  and exists(select 1 from app_profiles pr where pr.auth_user_id=$1 and pr.is_active and pr.role='agent') returning agent_id`,
   [u.id,route,p.lat,p.lon,p.accuracy]);
  if(!rows.length){
   const [state]=await db().query(`select active,last_seen_at>now()-interval '15 minutes' as fresh
-   from agent_live_presence where agent_id=$1 and route_id=$2`,[u.id,route]);
+   from agent_live_presence where agent_id=$1 and route_id=$2
+   and exists(select 1 from routes r where r.id=$2 and r.agent_id=$1 and r.status in ('published','in_progress'))
+   and exists(select 1 from app_profiles pr where pr.auth_user_id=$1 and pr.is_active and pr.role='agent')`,[u.id,route]);
   if(!state?.active||!state.fresh)return bad('Localização encerrada ou expirada. Inicie novamente com consentimento.',409);
   // Um ping antes do intervalo mínimo é ignorado sem fingir que houve atualização.
   return NextResponse.json({active:true,unchanged:true});

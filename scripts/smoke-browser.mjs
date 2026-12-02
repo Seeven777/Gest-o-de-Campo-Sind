@@ -9,13 +9,16 @@ const {chromium}=modulePath?await import(pathToFileURL(modulePath).href):await i
 const base=process.env.SMOKE_BASE_URL||'http://127.0.0.1:3100';
 const origin=new URL(base).origin;
 const routeId='00000000-0000-4000-8000-000000000001',stopId='00000000-0000-4000-8000-000000000002';
+const navigationRouteId='00000000-0000-4000-8000-000000000008';
 const draftRouteId='00000000-0000-4000-8000-000000000004',draftVisitId='00000000-0000-4000-8000-000000000005';
 const mockRoute={id:routeId,agent_id:'00000000-0000-4000-8000-000000000010',route_date:'2026-12-01',status:'published',stored_status:'published',campaign_name:'Rota de teste',agent_name:'Agente QA',stops:1,completed_stops:0,can_edit:true,edit_token:'00000000000000000000000000000000'};
 const mockStop={id:stopId,establishment_id:'00000000-0000-4000-8000-000000000003',position_order:1,legal_name:'Empresa demonstrativa',trade_name:'Pet QA',street:'Rua de teste',street_number:'100',city:'São Paulo',state:'SP',district:'Centro',postal_code:null,cnpj:null,lat:null,lon:null,visit_id:null,checkin_at:null,checkout_at:null,has_photo:false};
+const navigationStop={...mockStop,lat:-23.10,lon:-46.63,trade_name:'Empresa distante (fixture)'};
+const navigationPlan={order:[stopId],points:[{id:stopId,lat:navigationStop.lat,lon:navigationStop.lon}],geometry:{type:'LineString',coordinates:[]}};
 const fixtures={
  '/api/overview':{totals:{establishments:0,routes:0,visits:0,validated:0,registrations:0,approved_expenses:0},registration_ready:true},
  '/api/admin/prontidao':{ready:false,checks:[{label:'Ambiente sintético',ready:false}]},
- '/api/horizon':{routes:[],events:[],agents:[],stats:{visits_today:0,review_pending:0,unidentified:0,active_routes:0},updated_at:'2026-12-01T12:00:00Z'},
+ '/api/horizon':{routes:[],events:[],agents:[],stats:{visits_today:2,review_pending:1,unidentified:0,active_routes:1,missing_stops:1,routes_without_recent_gps:1,open_visits_over_two_hours:0,productivity:[{name:'Agente sintético',visits:2,companies:2,known_counts:1,workers_reported:7}]},updated_at:'2026-12-01T12:00:00Z'},
  '/api/territorio/malha':{type:'FeatureCollection',features:[]},
  '/api/territorio':{items:[],registration_ready:true},
  '/api/cadastros':{items:[],totals:{pending:0,confirmed:0},hasMore:false},
@@ -23,6 +26,7 @@ const fixtures={
  '/api/rotas/bairros':{cities:[],districts:[]},
  ['/api/rotas/'+routeId]:{route:mockRoute,stops:[mockStop]},
  ['/api/campo/'+routeId]:{route:mockRoute,stops:[mockStop],presence:null},
+ ['/api/campo/'+navigationRouteId]:{route:{...mockRoute,id:navigationRouteId,status:'in_progress'},stops:[navigationStop],presence:{active:true,last_seen_at:new Date().toISOString()}},
  ['/api/campo/'+draftRouteId]:{route:{...mockRoute,id:draftRouteId,status:'in_progress'},stops:[{...mockStop,visit_id:draftVisitId,checkin_at:'2026-12-01T12:00:00Z',has_photo:true}],presence:null},
  '/api/despesas':{items:[],summary:{total:0,awaiting_paper:0,in_review:0,approved:0,awaiting_ack:0,legacy_paid:0,disputed:0,acknowledged:0},hasMore:false}
 };
@@ -30,11 +34,12 @@ const cases=[
  ...['/login','/aguardando','/convite','/redefinir-senha'].map(url=>['public',url]),
  ...['/dashboard','/empresas','/campanhas','/rotas','/rotas/'+routeId,'/visitas','/validacoes','/cadastros','/reembolsos','/mapa','/localizacoes','/equipes','/relatorios','/importacoes','/configuracoes','/limpeza'].map(url=>['admin',url]),
  ...['/dashboard','/rotas','/validacoes'].map(url=>['supervisor',url]),
- ...['/agente','/rotas','/campo/'+routeId,'/campo/'+draftRouteId,'/visitas','/reembolsos','/relatorios','/configuracoes'].map(url=>['agent',url]),
+ ...['/agente','/rotas','/campo/'+routeId,'/campo/'+draftRouteId,'/campo/'+navigationRouteId,'/visitas','/reembolsos','/relatorios','/configuracoes'].map(url=>['agent',url]),
  ...['/cadastros','/configuracoes'].map(url=>['cadastro',url]),
  ...['/reembolsos','/configuracoes'].map(url=>['rh',url])
 ];
-const sizes=[{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900}];
+const sizes=[{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900},{name:'tablet-portrait',width:820,height:1180,tablet:true},{name:'tablet-landscape',width:1180,height:820,tablet:true}];
+const tabletCases=new Set(['/dashboard','/rotas','/campo/'+navigationRouteId,'/campo/'+draftRouteId,'/cadastros','/reembolsos','/configuracoes']);
 const output=path.resolve('browser-smoke-results');
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true});
@@ -42,11 +47,23 @@ let checked=0;const failures=[];const observations=[];
 try{
  for(const size of sizes){
   for(const [role,url] of cases){
-   const context=await browser.newContext({viewport:{width:size.width,height:size.height},locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
+   if(size.tablet&&!tabletCases.has(url))continue;
+   const context=await browser.newContext({viewport:{width:size.width,height:size.height},hasTouch:!!size.tablet||size.name==='mobile',locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
    // Expense transitions below are simulated in this browser context only.
    const financeCase=role==='rh'&&url==='/reembolsos';
    let expense={id:'00000000-0000-4000-8000-000000000020',agent_id:'00000000-0000-4000-8000-000000000021',agent_name:'Agente sintético',category:'food',amount:29,expense_date:'2026-12-01',description:'Teste de alimentação',campaign_name:'Rota QA',approval_status:'submitted',invoice_reference:'NF-TESTE',invoice_recipient_cnpj:'12345678000199',invoice_issuer_cnpj:null,physical_archive_reference:null,approved_amount:null,payment_reference:null};
    const financeActions=[];
+   const navigationCase=role==='agent'&&url==='/campo/'+navigationRouteId;
+   if(navigationCase){
+    await context.grantPermissions(['geolocation'],{origin});await context.setGeolocation({latitude:-23.55,longitude:-46.63,accuracy:10});
+    await context.addInitScript(({routeId,plan,stop})=>{
+     const source=JSON.stringify(['2026-12-01',[[stop.id,stop.position_order,stop.street||'',stop.street_number||'',stop.city||'',stop.state||'',stop.lat??null,stop.lon??null]]]);let hash=2166136261;for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619)}
+     sessionStorage.setItem('sind-jornada-plan:'+routeId,JSON.stringify({expires:Date.now()+3600000,fingerprint:'field-v2:1:'+(hash>>>0).toString(36),plan}));
+     window.__mapCalls=[];const calls=window.__mapCalls;
+     const layer=()=>{const l={addTo:()=>l,bindTooltip:()=>l,setLatLng(){},setLatLngs(){},setIcon(){},remove(){},setRadius(){}};return l};
+     window.L={map:()=>({remove(){},fitBounds(){calls.push({type:'fit'})},setView(c,zoom){calls.push({type:'view',c,zoom})},invalidateSize(){},panTo(c){calls.push({type:'pan',c})},panBy(){},on(){},off(){},zoomIn(){},zoomOut(){}}),tileLayer:layer,marker:layer,divIcon:x=>x,polyline:layer,circle:layer,latLngBounds:x=>x};
+    },{routeId:navigationRouteId,plan:navigationPlan,stop:navigationStop});
+   }
    await context.route('**/*',async route=>{
     const request=route.request(),u=new URL(request.url());
     if(u.origin!==origin){await route.abort();return;}
@@ -65,12 +82,15 @@ try{
      const visible=!status||status===state||status==='actionable'&&state!=='paid';
      await route.fulfill({json:{items:visible?[expense]:[],hasMore:false,summary:{total:1,awaiting_paper:state==='submitted'?1:0,in_review:0,approved:state==='approved'?1:0,awaiting_ack:state==='paid'?1:0,legacy_paid:0,disputed:0,acknowledged:0}}});return;
     }
+    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId+'/trecho'&&request.method()==='POST'){await route.fulfill({json:{geometry:{type:'LineString',coordinates:[[-46.63,-23.55],[-46.63,-23.5443],[-46.63,-23.10]]},steps:[{instruction:'Conversão de teste',type:0,distance_m:634,duration_s:60,at:[-46.63,-23.5443],route_index:1}],distance_m:50000,duration_s:3600,estimated:true}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/localizacao'&&request.method()==='POST'){await route.fulfill({json:{active:true}});return;}
     if(request.method()!=='GET'){await route.fulfill({status:403,json:{error:'Mutação bloqueada no teste sintético'}});return;}
     const user={id:'00000000-0000-4000-8000-000000000010',name:'Usuário QA',email:'qa@example.invalid',role};
     if(u.pathname==='/api/me'){await route.fulfill(role==='public'?{status:401,json:{error:'Sem sessão'}}:{json:{user}});return;}
     if(u.pathname==='/api/configuracoes'){await route.fulfill({json:{profile:user,administrator:role==='admin',company_count:0,auth_provider:'QA'}});return;}
     if(u.pathname==='/api/rotas'){await route.fulfill({json:{items:role==='agent'?[mockRoute]:[]}});return;}
     if(u.pathname==='/api/access-requests'&&role==='public'){await route.fulfill({status:401,json:{error:'Sem sessão'}});return;}
+    if(navigationCase&&u.pathname==='/api/campo/'+navigationRouteId){await route.fulfill({json:{...fixtures[u.pathname],presence:{active:true,last_seen_at:new Date().toISOString()}}});return;}
     await route.fulfill({json:fixtures[u.pathname]||{items:[],hasMore:false}});
    });
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -80,6 +100,44 @@ try{
     const shell=page.locator(role==='public'?'main':'.app-shell');
     await shell.first().waitFor({state:'visible',timeout:15000});
     await page.waitForTimeout(400);
+    if((role==='admin'||role==='supervisor')&&url==='/dashboard'){
+     const attention=page.getByRole('region',{name:'Atenção operacional'});
+     await attention.getByRole('link',{name:/Endereços pendentes/}).waitFor({state:'visible'});
+     await attention.getByText('Produtividade de hoje',{exact:true}).click();
+     await attention.getByText('Quantidade confirmada em 1 de 2 visitas.',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await attention.getByText('7',{exact:true}).count(),1);
+    }
+    if(role==='admin'&&url==='/dashboard'&&(size.name==='mobile'||size.name==='tablet-portrait')){
+     await page.getByRole('button',{name:'Abrir todas as funções'}).click();
+     const menu=page.getByRole('dialog',{name:'Áreas de trabalho'});
+     await menu.waitFor({state:'visible'});
+     const palette=await menu.evaluate(el=>({background:getComputedStyle(el).backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color}));
+     assert.equal(palette.background,'rgb(255, 255, 255)');assert.equal(palette.heading,'rgb(36, 33, 30)');
+     await menu.getByRole('button',{name:'Fechar',exact:true}).click();await menu.waitFor({state:'hidden'});
+    }
+    if(role==='admin'&&url==='/dashboard'){
+     await page.getByRole('button',{name:'Buscar área de trabalho'}).click();
+     const search=page.getByRole('dialog',{name:'Ir para uma área'});
+     await search.getByRole('textbox').fill('pagamentos');
+     await search.getByRole('link',{name:'Reembolsos'}).waitFor({state:'visible'});
+     assert.equal(await search.getByRole('link').count(),1);
+     await search.getByRole('button',{name:'Fechar busca'}).click();
+    }
+    if(role==='agent'&&url==='/configuracoes'){
+     await page.getByRole('button',{name:'Verificar recursos do dispositivo'}).click();
+     await page.getByText('Rascunho temporário permitido',{exact:true}).waitFor({state:'visible'});
+    }
+    if(navigationCase){
+     await page.getByText('Conversão de teste',{exact:true}).waitFor({state:'visible',timeout:15000});
+     await page.waitForFunction(()=>window.__mapCalls.some(x=>x.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01));
+     const arrival=page.getByRole('button',{name:'Cheguei ao local',exact:true});await arrival.waitFor({state:'visible'});
+     const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
+     if(size.name==='mobile'){
+      const mapBox=await page.locator('.crew-route-map').boundingBox(),sheet=await page.locator('.crew-bottom-sheet').boundingBox();assert.ok(mapBox&&sheet&&mapBox.height>=90&&mapBox.y+mapBox.height<=sheet.y+3,'Mapa encoberto pelo painel');
+     }
+     await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');
+     await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
+    }
     if(url==='/campo/'+draftRouteId){
      await page.locator('#crew-workers').fill('7');
      await page.locator('#crew-notes').fill('Rascunho sintético');
@@ -88,6 +146,11 @@ try{
      await page.getByText('Rascunho salvo nesta aba',{exact:true}).waitFor({state:'visible',timeout:10000});
      assert.equal(await page.locator('#crew-workers').inputValue(),'7');
      assert.equal(await page.locator('#crew-notes').inputValue(),'Rascunho sintético');
+     await context.setOffline(true);
+     await page.getByText('Sem conexão com a internet',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await page.locator('#crew-workers').inputValue(),'7');
+     await context.setOffline(false);
+     await page.getByText('Sem conexão com a internet',{exact:true}).waitFor({state:'hidden'});
     }
     if(financeCase){
      await page.getByRole('button',{name:'Conferir e aprovar',exact:true}).click();
@@ -113,7 +176,7 @@ try{
     assert.ok(!/Application error: a client-side exception/i.test(title),'Erro de renderização');
     assert.deepEqual(errors,[],'Exceções JavaScript');
     const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,width:document.documentElement.scrollWidth}));
-    if(dimensions.width>dimensions.viewport+4)observations.push({key,overflow:dimensions.width-dimensions.viewport});
+    if(dimensions.width>dimensions.viewport+4){observations.push({key,overflow:dimensions.width-dimensions.viewport});if(size.tablet)assert.fail('Overflow horizontal no tablet: '+(dimensions.width-dimensions.viewport)+'px');}
     await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled',timeout:5000});
     checked++;console.log('BROWSER OK',key);
    }catch(e){failures.push({key,error:e instanceof Error?e.message:String(e),errors});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);}

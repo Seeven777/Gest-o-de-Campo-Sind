@@ -32,5 +32,5 @@ test('cadastro oficial exige identificação e identificação é reservada à c
  const identity=read('app/api/companies/identity/route.ts');assert.match(identity,/\['admin','supervisor'\]/);assert.match(identity,/where id=\$1 and cnpj is null and source='field_discovery'/);assert.match(identity,/23505/);
 });
 test('nova interface possui campo de contagem, histórico e ação de descoberta',()=>{
- const field=read('app/campo/[id]/page.tsx');assert.match(field,/worker_count:parseWorkerAnswer\(workers\)/);assert.match(field,/Não foi possível confirmar/);assert.match(field,/FieldCompanyDialog/);assert.match(read('components/crew-travel-panel.tsx'),/Adicionar empresa encontrada/);assert.match(read('app/validacoes/page.tsx'),/worker_count/);assert.match(read('app/visitas/page.tsx'),/worker_count/);
+ const field=read('app/campo/[id]/page.tsx');assert.match(field,/worker_count:parseWorkerAnswer\(workers\)/);assert.match(field,/Não foi possível confirmar/);assert.match(field,/FieldCompanyDialog/);const panel=read('components/crew-travel-panel.tsx');assert.match(panel,/aria-label="Adicionar empresa encontrada"/);assert.match(panel,/onClick=\{p\.onAddCompany\}/);assert.match(panel,/disabled=\{p\.busy\|\|p\.driving\} onClick=\{p\.onAddCompany\}/);assert.match(read('app/validacoes/page.tsx'),/worker_count/);assert.match(read('app/visitas/page.tsx'),/worker_count/);
 });
