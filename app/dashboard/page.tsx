@@ -24,17 +24,19 @@ export default function Dashboard(){
   setLoading(true);setError('');setChecks(null);
   fetch('/api/overview',{cache:'no-store',signal:AbortSignal.timeout(15000)})
    .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao consultar indicadores.');return d})
-   .then(d=>{if(active){setData(d.totals);setRegistrationReady(Boolean(d.registration_ready))}})
-   .catch(e=>{if(active){setData(null);setError(e instanceof Error?e.message:'Dados indisponíveis.')}})
-   .finally(()=>{if(active)setLoading(false)});
-  fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async r=>r.ok?r.json():null)
    .then(d=>{
     if(!active)return;
-    const nextRole=d?.user?.role||null;setRole(nextRole);
-    if(nextRole!=='admin'){setChecks(null);return}
-    return fetch('/api/admin/prontidao',{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async r=>r.ok?r.json():null)
-     .then(p=>{if(active)setChecks(Array.isArray(p?.checks)?p.checks:null)});
-   }).catch(()=>{if(active){setChecks(null);setRole(null)}});
+    setData(d.totals);setRegistrationReady(Boolean(d.registration_ready));
+    const nextRole=d.role==='admin'?'admin':d.role==='supervisor'?'supervisor':null;setRole(nextRole);
+    if(nextRole!=='admin')return;
+    // The overview already authenticates and identifies the role.
+    void fetch('/api/admin/prontidao',{cache:'no-store',signal:AbortSignal.timeout(15000)})
+     .then(async r=>r.ok?r.json():null)
+     .then(p=>{if(active)setChecks(Array.isArray(p?.checks)?p.checks:null)})
+     .catch(()=>{if(active)setChecks(null)});
+   })
+   .catch(e=>{if(active){setData(null);setRole(null);setError(e instanceof Error?e.message:'Dados indisponíveis.')}})
+   .finally(()=>{if(active)setLoading(false)});
   return()=>{active=false};
  },[refreshKey]);
  const value=(n:number|null|undefined)=>!data||n===null||n===undefined?'—':fmt(n);

@@ -21,24 +21,28 @@ export function HorizonCommandCenter(){
  const [details,setDetails]=useState<{id:string;stops:Stop[]}|null>(null),[detailError,setDetailError]=useState('');
  useEffect(()=>{
   let active=true;let controller:AbortController|null=null;let pending=false;let timer:number|undefined;let delay=30000,failures=0;
-  const schedule=()=>{window.clearTimeout(timer);if(active)timer=window.setTimeout(load,delay)};
-  const load=()=>{if(!active||pending)return;window.clearTimeout(timer);if(document.visibilityState==='hidden'||!navigator.onLine){schedule();return;}pending=true;controller=new AbortController();
+  const schedule=()=>{window.clearTimeout(timer);if(active&&document.visibilityState==='visible'&&navigator.onLine)timer=window.setTimeout(load,delay)};
+  const load=()=>{if(!active||pending)return;window.clearTimeout(timer);if(document.visibilityState==='hidden'||!navigator.onLine){return;}pending=true;controller=new AbortController();
    const request=controller,deadline=window.setTimeout(()=>request.abort(),15000);
    void fetch('/api/horizon',{cache:'no-store',signal:request.signal}).then(async r=>{
     if(r.status===401||r.status===403){if(active){setSnapshot(null);setDetails(null);setSelected(null)}throw Error('Acesso à central não autorizado.');}
     const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível consultar a central.');if(active){setSnapshot(d);setError('');failures=0;delay=centralPollDelay(Number(d.stats?.active_routes||0),0,Number(d.agents?.length||0));}
    }).catch(e=>{if(active){failures++;delay=centralPollDelay(0,failures,0);setError(request.signal.aborted?'A consulta demorou demais.':e instanceof Error?e.message:'Central indisponível')}}).finally(()=>{window.clearTimeout(deadline);pending=false;schedule()});
-  };load();document.addEventListener('visibilitychange',load);window.addEventListener('online',load);
-  return()=>{active=false;controller?.abort();window.clearTimeout(timer);document.removeEventListener('visibilitychange',load);window.removeEventListener('online',load)};
+  };
+  const pause=()=>{window.clearTimeout(timer);controller?.abort();if(active)setError(navigator.onLine?'Atualização pausada':'Sem conexão com a central')};
+  const onVisibility=()=>{if(document.visibilityState==='hidden')pause();else load()};
+  load();document.addEventListener('visibilitychange',onVisibility);window.addEventListener('online',load);window.addEventListener('offline',pause);
+  return()=>{active=false;controller?.abort();window.clearTimeout(timer);document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('online',load);window.removeEventListener('offline',pause)};
  },[tick]);
- useEffect(()=>{
-  if(!selected)return;
-  const ctrl=new AbortController();
-  void fetch('/api/rotas/'+encodeURIComponent(selected),{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Detalhes indisponíveis');if(!ctrl.signal.aborted){setDetails({id:selected,stops:d.stops||[]});setDetailError('')}}).catch(e=>{if(!ctrl.signal.aborted)setDetailError(e instanceof Error?e.message:'Falha na consulta')});
-  return()=>ctrl.abort();
- },[selected,tick,snapshot?.updated_at]);
  const selectedRoute=snapshot?.routes.find(r=>r.id===selected);
- const stops=details?.id===selected?details.stops:null;
+ const detailVersion=selectedRoute?[selectedRoute.status,selectedRoute.total,selectedRoute.completed,selectedRoute.missing,Math.floor(Date.parse(snapshot!.updated_at)/120000)].join(':'):null;
+ useEffect(()=>{
+  if(!selected||!detailVersion||error||!navigator.onLine)return;
+  const ctrl=new AbortController();const deadline=window.setTimeout(()=>ctrl.abort('timeout'),15000);
+  void fetch('/api/rotas/'+encodeURIComponent(selected),{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Detalhes indisponíveis');if(!ctrl.signal.aborted){setDetails({id:selected,stops:d.stops||[]});setDetailError('')}}).catch(e=>{if(!ctrl.signal.aborted||ctrl.signal.reason==='timeout'){setDetails(null);setDetailError(ctrl.signal.reason==='timeout'?'A consulta das paradas demorou demais.':e instanceof Error?e.message:'Falha na consulta')}}).finally(()=>window.clearTimeout(deadline));
+  return()=>{window.clearTimeout(deadline);ctrl.abort()};
+ },[selected,tick,detailVersion,error]);
+ const stops=!error&&selectedRoute&&details?.id===selected?details.stops:null;
  const matching=(snapshot?.routes||[]).filter(r=>(filter==='all'||(filter==='missing'?r.missing>0:r.status==='in_progress'))&&[r.name,r.agent,r.city].join(' ').toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
  // Hide previous positions after failed refresh; a stale snapshot is not a live GPS signal.
  const visibleAgents=(error?[]:snapshot?.agents||[]).filter(a=>hasCoordinates(a)&&(!selected||a.route_id===selected));
