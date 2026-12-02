@@ -6,3 +6,8 @@ export function centralPollDelay(activeRoutes:number,failures:number,recentAgent
  if(failures>0)return Math.min(120000,30000*2**Math.min(failures,2));
  return activeRoutes>0||recentAgents>0?30000:60000;
 }
+
+/** Server allows modest transport delay and device clock skew; does not certify location. */
+export function canAcceptGpsPing(timestamp:unknown,now:number):boolean{
+ return typeof timestamp==='number'&&Number.isFinite(timestamp)&&timestamp>0&&Number.isFinite(now)&&timestamp<=now+5000&&now-timestamp<=45000;
+}
