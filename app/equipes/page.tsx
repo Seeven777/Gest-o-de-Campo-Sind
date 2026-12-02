@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Portal} from '@/components/portal';
 import {StudioPageBanner} from '@/components/studio-page-banner';
-import {CheckCircle2,Clock3,ShieldCheck,UserCheck,UsersRound,XCircle,Info,ExternalLink} from 'lucide-react';
+import {CheckCircle2,Clock3,ShieldCheck,UserCheck,UsersRound,XCircle,Info} from 'lucide-react';
 import {getRoleReadinessStatus} from '@/lib/role-editor';
 import './equipes.css';
 
@@ -97,10 +97,9 @@ export default function Equipes(){
   if(readinessError)return 'Não foi possível verificar o banco conectado. Atualize a página e tente novamente.';
   const name=role==='rh'?'009 (RH e reembolsos)':'008 (Cadastro sindical)';
   return readiness?.environment==='production'
-   ?`A migração ${name} ainda não está aplicada na produção. Use o QA para homologar; a alteração real deste cargo só poderá ocorrer após migração autorizada.`
+   ?`O cargo está indisponível neste ambiente. A migração ${name} deve ser validada pela administração técnica antes de liberar o acesso.`
    :`A migração ${name} não está pronta neste banco. Verifique a preparação do Neon antes de salvar.`;
  };
- const qaPreview='https://gest-o-de-campo-sind-git-feat-campo-ux-v2-20261201-seeven.vercel.app';
  return <Portal title="Pessoas & Acessos" subtitle="Analise novos cadastros e defina quem pode utilizar a plataforma.">
   <StudioPageBanner eyebrow="PESSOAS & PERMISSÕES" title="Sua equipe, organizada." description="Aprove solicitações e acompanhe os acessos com segurança." icon={UsersRound}/>
   {loading?<section className="panel"><p className="muted">Carregando solicitações...</p></section>:denied?<section className="panel"><h2>Acesso reservado à administração</h2><p className="muted">Somente administradores podem aprovar novas contas.</p></section>:listError?<section className="panel" role="alert"><h2>Consulta de acessos indisponível</h2><p>{listError}</p><button type="button" className="button secondary" onClick={()=>void load()}>Tentar novamente</button>{message&&<p className="success" role="status">{message}</p>}</section>:<>
@@ -115,15 +114,7 @@ export default function Equipes(){
    {readiness&&(!readiness.cadastro||!readiness.rh)&&<section className="panel" role="status" style={{marginBottom:20,borderColor:'#e6ae7b'}}>
     <div className="panel-title"><div><small>PREPARAÇÃO DO NEON · {readiness.environment==='production'?'PRODUÇÃO':readiness.environment==='preview'?'PREVIEW':'DESENVOLVIMENTO'}</small><h2>Cargos novos indisponíveis neste ambiente</h2></div><ShieldCheck size={23}/></div>
     <p>Este banco ainda não tem toda a estrutura necessária. Você pode selecionar o cargo para consultar sua disponibilidade; o salvamento permanece protegido até a migração. Nenhuma conta será promovida automaticamente.</p>
-    <p className="muted">Cadastro: {readiness.cadastro?'pronto':'pendente'} · RH: {readiness.rh?'pronto':'pendente'}. Ao escolher um cargo pendente, a tela explica como prosseguir e indica o ambiente de testes.</p>
-    {readiness.environment==='production'&&<div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:12,marginTop:16}}>
-     <a className="button secondary" href={qaPreview} target="_blank" rel="noopener noreferrer">Abrir ambiente de testes (QA)</a>
-     <small className="muted" style={{maxWidth:580}}>O QA já possui as migrações. Os perfis criados exclusivamente na produção, como RH1, não aparecem automaticamente no QA. Use ou cadastre uma conta de teste nesse ambiente e aprove-a por um administrador.</small>
-    </div>}
-   </section>}
-   {readiness?.environment==='preview'&&readiness.cadastro&&readiness.rh&&<section className="panel" role="status" style={{marginBottom:20,borderColor:'#b7ddc6'}}>
-    <div className="panel-title"><div><small>NEON QA · PREVIEW</small><h2>Cadastro e RH disponíveis para homologação</h2></div><ShieldCheck size={23}/></div>
-    <p className="muted">Estrutura de testes pronta. Escolha abaixo um perfil de teste autorizado, altere o cargo e salve. Nenhum usuário da produção será modificado por esta operação.</p>
+    <p className="muted">Cadastro: {readiness.cadastro?'pronto':'pendente'} · RH: {readiness.rh?'pronto':'pendente'}. Ao escolher um cargo pendente, a tela explica como prosseguir e orienta sobre a preparação necessária.</p>
    </section>}
    <section className="panel" style={{marginBottom:20}}>
     <div className="panel-title"><div><small>ANÁLISE ADMINISTRATIVA</small><h2>Novas solicitações</h2></div><ShieldCheck color="#38845d" size={24}/></div>
@@ -143,7 +134,7 @@ export default function Equipes(){
         title={!r.email_verified?'Verifique o e-mail no Neon Auth deste ambiente.':'Verificar e aprovar o cargo selecionado.'}
         onClick={()=>void decide(r,'approve')}><UserCheck size={16}/> Aprovar</button>
        <button className="button secondary" disabled={busy!==null} onClick={()=>void decide(r,'reject')}><XCircle size={16}/> Recusar</button>
-       {((!roleAvailable(roles[r.id]||'agent')||roleIssues[r.id])&&(roles[r.id]||'agent')!=='admin')&&<p className="staff-role-help" role="status"><Info size={17} aria-hidden="true"/><span>{roleIssues[r.id]||roleHelp(roles[r.id]||'agent')}</span>{readiness?.environment==='production'&&<a href={qaPreview} target="_blank" rel="noopener noreferrer">Abrir QA <ExternalLink size={14}/></a>}</p>}
+       {((!roleAvailable(roles[r.id]||'agent')||roleIssues[r.id])&&(roles[r.id]||'agent')!=='admin')&&<p className="staff-role-help" role="status"><Info size={17} aria-hidden="true"/><span>{roleIssues[r.id]||roleHelp(roles[r.id]||'agent')}</span></p>}
       </div>
      </div>)}
     </div>}
@@ -175,7 +166,7 @@ export default function Equipes(){
      </div>
      {((profileRoles[p.auth_user_id]||p.role)!==p.role&&!roleAvailable(profileRoles[p.auth_user_id]||p.role)||roleIssues[p.auth_user_id])&&
       <p className="staff-role-help" role="status"><Info size={17} aria-hidden="true"/><span>{roleIssues[p.auth_user_id]||roleHelp(profileRoles[p.auth_user_id]||p.role)}</span>
-       {readiness?.environment==='production'&&<a href={qaPreview} target="_blank" rel="noopener noreferrer">Abrir QA <ExternalLink size={14}/></a>}
+       
       </p>}
      </div>}</td></tr>)}{profiles.length===0&&<tr><td colSpan={5}>Nenhum perfil aprovado.</td></tr>}</tbody></table></div>
    </section>

@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {Portal} from '@/components/portal';
 import {StudioPageBanner} from '@/components/studio-page-banner';
 import {AlertTriangle,Trash2,Search,ShieldAlert} from 'lucide-react';
@@ -15,24 +15,28 @@ const groups:{id:Kind;name:string;description:string}[]=[
 export default function Limpeza(){
  const [deletionAvailable,setDeletionAvailable]=useState<boolean|null>(null);
  const [kind,setKind]=useState<Kind>('route'),[q,setQ]=useState(''),[term,setTerm]=useState(''),[items,setItems]=useState<Item[]>([]),[selected,setSelected]=useState<Item|null>(null),[confirmation,setConfirmation]=useState(''),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const [retry,setRetry]=useState(0);
+ const epoch=useRef(0),mutationFlight=useRef(false);
  const load=useCallback(async()=>{
-   setBusy(true);setError('');
-   try{const r=await fetch('/api/admin/limpeza?'+new URLSearchParams({kind,q:term}),{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Erro na busca');setItems(d.items||[]);setDeletionAvailable(Boolean(d.deletion_available))}
-   catch(e){setItems([]);setError(e instanceof Error?e.message:'Erro ao consultar registros')}
-   finally{setBusy(false)}
- },[kind,term]);
- useEffect(()=>{void load()},[load]);
+   const current=++epoch.current;
+   setBusy(true);setError('');setItems([]);setDeletionAvailable(null);
+   try{const r=await fetch('/api/admin/limpeza?'+new URLSearchParams({kind,q:term}),{cache:'no-store',signal:AbortSignal.timeout(15000)});const d=await r.json();if(current!==epoch.current)return;if(!r.ok)throw Error(d.error||'Erro na busca');setItems(d.items||[]);setDeletionAvailable(Boolean(d.deletion_available))}
+   catch(e){if(current===epoch.current){setItems([]);setDeletionAvailable(null);setError(e instanceof Error?e.message:'Erro ao consultar registros')}}
+   finally{if(current===epoch.current)setBusy(false)}
+ },[kind,term,retry]);
+ useEffect(()=>{void load();return()=>{epoch.current++}},[load]);
  async function remove(){
-  if(!selected||confirmation!=='EXCLUIR '+selected.label)return;
+  if(!selected||busy||mutationFlight.current||deletionAvailable!==true||confirmation!=='EXCLUIR '+selected.label)return;
+  mutationFlight.current=true;
   setBusy(true);setError('');setMessage('');
   try{
-   const r=await fetch('/api/admin/limpeza',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,id:selected.id,confirmation})});
+   const r=await fetch('/api/admin/limpeza',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,id:selected.id,confirmation}),signal:AbortSignal.timeout(20000)});
    const d=await r.json();if(!r.ok)throw Error(d.error||'Exclusão não permitida');
    setMessage('Registro excluído. Operação registrada no histórico de auditoria.');
    setSelected(null);setConfirmation('');
    await load();
   }catch(e){setError(e instanceof Error?e.message:'Erro ao excluir')}
-  finally{setBusy(false)}
+  finally{mutationFlight.current=false;setBusy(false)}
  }
  return <Portal title="Limpeza de testes" subtitle="Exclusão individual e auditada, reservada à administração.">
  <StudioPageBanner eyebrow="MANUTENÇÃO CONTROLADA" title="Segurança em cada exclusão." description="Consulte e elimine apenas registros de teste autorizados, com confirmação e auditoria." icon={ShieldAlert}/>
@@ -47,14 +51,14 @@ export default function Limpeza(){
  </div>}
  <section className="panel">
  <div className="panel-title"><div><small>SELEÇÃO CONTROLADA</small><h2>Encontrar registro</h2></div><Search size={20}/></div>
- <div className="form-grid"><label>Tipo<select className="field" value={kind} onChange={e=>{setKind(e.target.value as Kind);setSelected(null);setQ('');setTerm('')}}>{groups.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
- <form onSubmit={e=>{e.preventDefault();setSelected(null);setTerm(q)}}><label>Nome, CNPJ ou identificação<input className="field" style={{width:'100%'}} placeholder="Pesquisar registro" value={q} onChange={e=>setQ(e.target.value)}/></label><button className="button secondary" style={{marginTop:10}} disabled={busy}>Buscar</button></form></div>
+ <div className="form-grid"><label>Tipo<select className="field" disabled={busy} value={kind} onChange={e=>{setKind(e.target.value as Kind);setSelected(null);setItems([]);setDeletionAvailable(null);setQ('');setTerm('')}}>{groups.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+ <form onSubmit={e=>{e.preventDefault();if(busy)return;setSelected(null);setItems([]);setDeletionAvailable(null);setTerm(q);setRetry(n=>n+1)}}><label>Nome, CNPJ ou identificação<input className="field" style={{width:'100%'}} placeholder="Pesquisar registro" disabled={busy} value={q} onChange={e=>setQ(e.target.value)}/></label><button className="button secondary" style={{marginTop:10}} disabled={busy}>Buscar</button></form></div>
  <p className="muted" style={{marginTop:10}}>{groups.find(x=>x.id===kind)?.description}</p>
- {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="success" role="status">{message}</p>}
+ {error&&<div className="error" role="alert">{error} <button type="button" className="button secondary" disabled={busy} onClick={()=>{setSelected(null);setRetry(n=>n+1)}}>Atualizar consulta</button></div>}{message&&<p className="success" role="status">{message}</p>}
  <div style={{display:'grid',gap:9,marginTop:20}}>{items.map(item=><div key={item.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:16,border:'1px solid var(--line)',padding:13,borderRadius:10,flexWrap:'wrap'}}>
  <div><strong>{item.label}</strong><p className="muted" style={{fontSize:11,margin:'5px 0 0'}}>{item.linked} vínculo(s) · {item.visits} registro(s) relacionados</p></div>
- <button className="button secondary" type="button" disabled={deletionAvailable!==true} onClick={()=>{setSelected(item);setConfirmation('');setMessage('')}}><Trash2 size={14}/> Analisar exclusão</button></div>)}
- {!items.length&&!busy&&<div className="empty">Nenhum registro elegível encontrado.</div>}</div>
+ <button className="button secondary" type="button" disabled={busy||deletionAvailable!==true} onClick={()=>{setSelected(item);setConfirmation('');setMessage('')}}><Trash2 size={14}/> Analisar exclusão</button></div>)}
+ {!items.length&&!busy&&!error&&<div className="empty">Nenhum registro elegível encontrado.</div>}</div>
  </section>
  {selected&&<section className="panel" style={{marginTop:18,border:'1px solid #e2a28b'}}>
  <div className="panel-title"><div><small>CONFIRMAÇÃO ADMINISTRATIVA</small><h2>Excluir {selected.label}?</h2></div><AlertTriangle size={22} color="#c24928"/></div>
