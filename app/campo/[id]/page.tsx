@@ -611,8 +611,8 @@ function CampoGuiadoSession({id}:{id:string}){
       <p>{error||'Consultando as empresas e endereços atribuídos.'}</p>
       {error&&<button className="crew-subtle" onClick={()=>setRetryCount(v=>v+1)}>Tentar novamente</button>}
      </div>}
-     {sentScreen&&<div className="crew-center-message crew-success-card" role="status">
-      <span className="crew-success-emblem"><CheckCircle2 size={38}/></span><strong>VISITA ENVIADA!</strong>
+     {sentScreen&&<div className="crew-center-message crew-success-card motion-confirmed" role="status">
+      <span className="crew-success-emblem motion-success-emblem" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="24" cy="24" r="21" stroke="currentColor" strokeWidth="2" opacity=".3"/><path className="motion-success-check" d="M13 24l8 8 15-16" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></span><strong>VISITA ENVIADA!</strong>
       <p>{sentName} registrada. Você pode seguir; a análise será realizada pela supervisão.</p>
      </div>}
      {!sentScreen&&stage==='done'&&<div className="crew-center-message" role="status">
@@ -716,7 +716,7 @@ function CampoGuiadoSession({id}:{id:string}){
         onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadPhoto(file)}}/>
       </label></div>:
       <div className="crew-form-navigation">
-       <button type="button" className="crew-primary" disabled={busy||!draftReady||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
+       <button type="button" className="crew-primary motion-confirm-action" aria-busy={busy} disabled={busy||!draftReady||shownQuestions.some(q=>!answers[q.key])||parseWorkerAnswer(workers)===undefined}
         onClick={()=>void finish()}>{busy?'Enviando…':'Concluir visita'} <ArrowRight size={18}/></button>
       </div>}
     </footer>
@@ -725,7 +725,7 @@ function CampoGuiadoSession({id}:{id:string}){
     const refreshed=await reload();try{sessionStorage.removeItem(cacheKey)}catch{};setPlan(null);setLeg(null);setLegError('');setCompanyOpen(false);setNotice('Empresa incluída no percurso. Recalcule a rota para continuar.');if(await calculate(refreshed)){setNotice('Empresa incluída e percurso atualizado.');setRerouteToken(v=>v+1);}
    }}/>}
    {arrivalPhase&&<div className="crew-dialog-backdrop crew-animated-backdrop" role="status" aria-live="polite">
-    <div className="crew-dialog"><LocateFixed size={34}/><strong>{arrivalPhase==='locating'?'VERIFICANDO LOCALIZAÇÃO...':'REGISTRANDO CHEGADA...'}</strong>
+    <div className="crew-dialog motion-processing" aria-busy="true"><span className="motion-processing-symbol" aria-hidden="true"><LocateFixed size={34}/></span><strong>{arrivalPhase==='locating'?'VERIFICANDO LOCALIZAÇÃO...':'REGISTRANDO CHEGADA...'}</strong>
      <p>Aguarde a confirmação da central; não feche a tela.</p></div>
    </div>}
    {arrivalDialog&&<div className="crew-dialog-backdrop crew-animated-backdrop">
@@ -737,7 +737,7 @@ function CampoGuiadoSession({id}:{id:string}){
      {error&&<p className="crew-inline-error" role="alert">{error}</p>}
      {gpsLowAccuracy&&<p className="crew-inline-info">O GPS está impreciso. Ative a localização precisa do aparelho e tente em local aberto, com o veículo parado. Precisamos de uma medição recente com margem de até 500 m.</p>}
      {distance!==null&&distance>500&&<p className="crew-inline-error">O GPS indica {fmtDistance(distance)} em linha reta até a coordenada cadastrada. Confirme o endereço antes de continuar.</p>}
-     <button type="button" className="crew-primary" disabled={busy||driving} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
+     <button type="button" className="crew-primary motion-confirm-action" aria-busy={busy} disabled={busy||driving} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
      <button type="button" className="crew-subtle" onClick={()=>setArrivalDialog(false)}>VOLTAR AO MAPA</button>
     </section>
    </div>}

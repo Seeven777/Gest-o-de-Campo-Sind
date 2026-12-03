@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import type {CSSProperties} from 'react';
 import {Building2,Camera,CheckCheck,House,MoreHorizontal,Route,Wallet,Users,type LucideIcon} from 'lucide-react';
 export type DockRole='admin'|'supervisor'|'agent'|'cadastro'|'rh';
 type NavItem={href:string;label:string;icon:LucideIcon;featured?:boolean;aliases?:string[]};
@@ -36,8 +37,11 @@ function current(path:string,item:NavItem){
  return paths.some(h=>path===h||path.startsWith(h+'/'));
 }
 export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pathname:string;onMore:()=>void;moreOpen?:boolean}){
+ const count=sections[role].length+1,selected=moreOpen?count-1:sections[role].findIndex(item=>current(pathname,item));
+ const motionStyle={'--motion-dock-width':`calc((100% - ${(count-1)*3}px) / ${count})`,'--motion-dock-left':`calc(${Math.max(0,selected)/count*100}% + ${Math.max(0,selected)*3/count}px)`} as CSSProperties;
  return <nav className="role-dock" aria-label="Áreas principais">
-  <div className={"role-dock-track role-dock-count-"+(sections[role].length+1)}>
+  <div className={"role-dock-track role-dock-count-"+count} style={motionStyle} data-motion-dock={selected>=0?"active":"idle"}>
+   <span className="motion-dock-indicator" aria-hidden="true"/>
    {sections[role].map(item=>{
     const active=current(pathname,item),Icon=item.icon;
     return <Link href={item.href} key={item.href} title={item.label} aria-current={active?'page':undefined}
@@ -49,7 +53,7 @@ export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pa
    <button className={'role-dock-item role-dock-more'+(moreOpen?' is-active':'')} type="button"
     aria-label="Abrir todas as funções" aria-expanded={moreOpen} aria-controls="role-dock-more-panel"
     onClick={onMore} title="Mais funções">
-    <span className="role-dock-icon"><MoreHorizontal size={25} aria-hidden="true"/></span>
+    <span className="role-dock-icon motion-more-icon"><MoreHorizontal size={25} aria-hidden="true"/></span>
     <span className="role-dock-label">Mais</span>
    </button>
   </div>
