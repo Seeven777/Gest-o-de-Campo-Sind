@@ -9,7 +9,7 @@
 @keyframes hm-orbit{to{transform:rotate(360deg)}}
 /* Animated active background follows the actual route; no duplicate buttons. */
 .role-dock-track{position:relative;isolation:isolate}
-.role-dock-track .motion-dock-indicator{display:block;position:absolute;inset-block:0;left:var(--motion-dock-left,0);width:var(--motion-dock-width,0);border-radius:12px;background:#ff790020;pointer-events:none;z-index:-1;opacity:0;transition:left var(--hm-medium) var(--hm-ease),opacity var(--hm-fast) ease}
+.role-dock-track .motion-dock-indicator{display:block;position:absolute;inset-block:0;left:var(--motion-dock-left,0);width:var(--motion-dock-width,0);border-radius:12px;background:#ff790020;pointer-events:none;z-index:-1;opacity:0;transition:opacity var(--hm-fast) ease}
 .role-dock-track[data-motion-dock=active] .motion-dock-indicator{opacity:1}
 .app-shell:not(.journey-shell) .role-dock-track[data-motion-dock=active] .role-dock-item.is-active{background:transparent}
 .role-dock-item .role-dock-icon,.role-dock-item .role-dock-label{transition:transform var(--hm-fast) var(--hm-ease),color var(--hm-fast)}
@@ -49,4 +49,80 @@
 @media(prefers-reduced-motion:reduce){
  .role-dock-track .motion-dock-indicator,.role-dock-item .role-dock-icon,.role-dock-item .role-dock-label,.dock-more-root .dock-more-backdrop,.dock-more-root .motion-dock-sheet,.motion-dock-sheet .dock-more-group,.motion-dock-sheet .dock-more-link,.app-shell:not(.journey-shell) .motion-page-heading,.app-shell:not(.journey-shell) .side-link svg,.app-shell:not(.journey-shell) .workspace-tab svg,.crew-root.crew-journey [data-motion-panel] .motion-field-reveal,.crew-root.crew-journey [data-motion-panel] .motion-field-actions>button,.crew-root .motion-confirm-action,.crew-root .motion-processing-symbol::after,.crew-root .motion-confirmed .motion-success-emblem,.crew-root .motion-success-check,.crew-root .crew-question-meter>span{animation:none!important;transition:none!important}
  .crew-root .motion-success-check{stroke-dashoffset:0}
+}
+
+/* Motion Experience — expressive, tactile interaction layer. */
+:root{--hm-spring:cubic-bezier(.18,.86,.24,1.12);--hm-medium:380ms}
+@keyframes hm-deck-enter{from{opacity:.2;scale:.86;translate:0 65px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes hm-card-enter{from{opacity:.55;translate:0 19px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
+@keyframes hm-indicator-in{from{scale:.5 1;opacity:.2}to{scale:1;opacity:1}}
+@keyframes hm-tooltip-in{from{opacity:0;translate:-8px -50%;scale:.94}to{opacity:1;translate:0 -50%;scale:1}}
+@keyframes hm-success-ring{0%{scale:.65;opacity:.8}100%{scale:1.65;opacity:0}}
+@keyframes hm-success-enter{from{scale:.64;opacity:.25}65%{scale:1.1;opacity:1}to{scale:1;opacity:1}}
+@keyframes hm-sheen{from{transform:translateX(-150%)}to{transform:translateX(170%)}}
+@media(max-width:999px){
+ .app-shell:not(.journey-shell) .role-dock{left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,calc(100% - 22px));max-width:none;border-radius:27px;padding:6px;border:1px solid #ffffffd9;background:#fffffff2;box-shadow:0 13px 38px #30231a24,0 2px 10px #36271a0c;backdrop-filter:blur(18px) saturate(145%)}
+ .app-shell:not(.journey-shell) .role-dock-item{min-height:60px;border-radius:20px}
+ .app-shell:not(.journey-shell) .role-dock-track .motion-dock-indicator{background:#ffebdc;border:1px solid #f4d2b6;border-radius:20px;box-shadow:inset 0 1px 0 #fff}
+ .app-shell:not(.journey-shell) .role-dock-item.is-active .role-dock-icon{color:#a74208}
+ .app-shell:not(.journey-shell) .page-wrap{padding-bottom:calc(105px + env(safe-area-inset-bottom,0px))}
+ .app-shell:not(.journey-shell) .dock-more-sheet{bottom:calc(8px + env(safe-area-inset-bottom,0px));left:8px;width:calc(100% - 16px);border-radius:30px;box-shadow:0 16px 70px #21181040}
+}
+.dock-more-root .motion-dock-sheet{animation:hm-deck-enter 460ms var(--hm-spring) both}
+.motion-dock-sheet .dock-more-group{animation:hm-card-enter 380ms var(--hm-spring) both}
+.motion-dock-sheet .dock-more-group:nth-child(2){animation-delay:45ms}
+.motion-dock-sheet .dock-more-group:nth-child(3){animation-delay:90ms}
+.motion-dock-sheet .dock-more-group:nth-child(4){animation-delay:135ms}
+.motion-dock-sheet .dock-more-group:nth-child(5){animation-delay:180ms}
+.motion-dock-sheet .dock-more-link{border-radius:18px;box-shadow:0 2px 6px #35271a06}
+.motion-dock-sheet .dock-more-link-icon{transition:transform 260ms var(--hm-spring);border-radius:13px}
+.motion-dock-sheet .dock-more-link:active .dock-more-link-icon{transform:scale(.8) rotate(-7deg)}
+.app-shell:not(.journey-shell) .side-link.active::before{animation:hm-indicator-in 330ms var(--hm-spring) both}
+.app-shell:not(.journey-shell) .side-link{transition:background 180ms,color 180ms,border-color 180ms}
+.motion-sidebar-tip{position:fixed;z-index:1800;pointer-events:none;translate:0 -50%;background:#25211e;color:#fff;padding:9px 14px;font-size:12px;font-weight:700;border-radius:12px;box-shadow:0 8px 24px #18141135;animation:hm-tooltip-in 210ms var(--hm-spring) both}
+.motion-sidebar-tip:before{content:"";position:absolute;left:-4px;top:calc(50% - 4px);width:8px;height:8px;background:#25211e;rotate:45deg}
+.motion-workspace>.motion-page-heading{animation:hm-card-enter 390ms var(--hm-spring) both}
+.motion-workspace>.studio-page-banner{animation:hm-card-enter 420ms var(--hm-spring) both}
+.motion-workspace>.workspace-tabs{animation:hm-card-enter 330ms var(--hm-ease) both}
+.motion-workspace .horizon-metrics>.horizon-metric,.motion-workspace .overview-metrics>.overview-metric{transition:transform 260ms var(--hm-spring),box-shadow 260ms,border-color 180ms}
+@media(hover:hover) and (pointer:fine){
+ .motion-workspace .horizon-metrics>.horizon-metric:hover,.motion-workspace .overview-metrics>.overview-metric:hover{transform:translateY(-4px);box-shadow:0 10px 28px #35271a12}
+ .motion-workspace .button:not(:disabled):hover{box-shadow:0 5px 15px #37281a15}
+}
+.motion-workspace .button:not(:disabled):active,.mobility-cta:active,.mobility-dock>a:active span,.mobility-dock>button:active span{scale:.96;transition:scale 120ms var(--hm-ease)}
+.mobility-home .mobility-intro,.mobility-home .mobility-route-controls,.mobility-home .mobility-map-card{animation:hm-card-enter 420ms var(--hm-spring) both}
+.mobility-home .mobility-route-controls{animation-delay:50ms}
+.mobility-home .mobility-dock{border-radius:29px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(540px,calc(100% - 22px));box-shadow:0 12px 34px #25201b22}
+.mobility-dock span{transition:scale 180ms var(--hm-spring),background 180ms}
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet{max-height:var(--hm-sheet-ceiling,min(68dvh,640px))!important;box-sizing:border-box;translate:0 var(--hm-drag,0px);transition:translate 260ms var(--hm-spring);box-shadow:0 13px 44px #0004,0 1px 0 #fff inset!important}
+.crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,36dvh)!important}
+.crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet[data-dragging=true]{transition:none}
+.crew-root.crew-journey.crew-navigation-mode .crew-sheet-handle-grip{transition:width 210ms var(--hm-spring),background 180ms}
+.crew-root.crew-journey.crew-navigation-mode [data-dragging=true] .crew-sheet-handle-grip{width:52px;background:#f26b1d}
+.motion-stop-progress{height:4px;background:#eae5df;border-radius:99px;overflow:hidden}
+.motion-stop-progress>span{display:block;height:100%;background:#f26b1d;border-radius:99px;transition:width 400ms var(--hm-ease)}
+.crew-root:not(.crew-is-moving) .motion-field-actions>button{border-radius:15px;transition:scale 180ms var(--hm-spring),background 180ms}
+.crew-root:not(.crew-is-moving) .motion-field-actions>button:not(:disabled):active{scale:.94}
+.crew-root .motion-slide-confirm{position:relative;isolation:isolate;overflow:hidden;touch-action:pan-y;user-select:none;width:100%;min-height:66px!important;border-radius:999px!important;background:#29231f!important;color:#fff!important;padding:8px 60px!important;display:grid!important;place-content:center;gap:3px;box-shadow:inset 0 0 0 1px #ffffff22!important}
+.motion-slide-confirm:disabled{opacity:.55}
+.motion-slide-fill{position:absolute;inset:0 auto 0 0;width:calc(var(--hm-slide,0)*100%);background:#f26b1d;z-index:-1;transition:width 200ms var(--hm-ease)}
+.motion-slide-thumb{position:absolute;left:7px;top:7px;bottom:7px;width:52px;display:grid;place-items:center;background:#f26b1d;color:white;border-radius:50%;box-shadow:0 3px 12px #0003;translate:var(--hm-thumb,0px) 0;transition:translate 250ms var(--hm-spring)}
+.motion-slide-confirm[data-dragging=true] .motion-slide-thumb,.motion-slide-confirm[data-dragging=true] .motion-slide-fill{transition:none}
+.motion-slide-title{font-weight:850;font-size:14px;line-height:1.15;letter-spacing:.025em;z-index:1}
+.motion-slide-hint{font-size:10px;font-weight:500;color:#f3e5d9;z-index:1}
+.motion-slide-confirm:focus-visible{outline:3px solid #f26b1d!important;outline-offset:3px}
+.crew-root .motion-confirmed .motion-success-emblem{position:relative;isolation:isolate;width:92px;height:92px;margin-inline:auto;background:#e6f6ed;color:#238353;border-radius:50%;animation:hm-success-enter 550ms var(--hm-spring) both}
+.motion-success-emblem::before,.motion-success-emblem::after{content:"";position:absolute;inset:0;border:2px solid #42b97f;border-radius:50%;pointer-events:none;animation:hm-success-ring 850ms 100ms ease-out both}
+.motion-success-emblem::after{animation-delay:230ms}
+.crew-root .motion-success-check{animation:hm-check 450ms 170ms ease-out both}
+.motion-success-kicker{font-size:10px;color:#247a4e;font-weight:800;letter-spacing:.15em}
+.crew-root .motion-processing-symbol{width:88px;height:88px;box-shadow:0 0 0 8px #f26b1d0d}
+@media(max-width:999px) and (max-height:500px) and (orientation:landscape){
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet,.crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .motion-workspace>.motion-page-heading,.motion-workspace>.studio-page-banner,.motion-workspace>.workspace-tabs,.motion-sidebar-tip,.app-shell:not(.journey-shell) .side-link.active::before,.mobility-home .mobility-intro,.mobility-home .mobility-route-controls,.mobility-home .mobility-map-card,.motion-success-emblem::before,.motion-success-emblem::after{animation:none!important}
+ .motion-sidebar-tip{translate:0 -50%}
+ .crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet,.motion-slide-thumb,.motion-slide-fill,.motion-stop-progress>span,.mobility-dock span{transition:none!important}
+ .motion-success-emblem::before,.motion-success-emblem::after{display:none}
 }

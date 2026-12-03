@@ -1,3 +1,6 @@
 # Horizon 1.1 — Motion Experience
 
 Primeiro lote: expansão de detalhes e entrada escalonada das ações, menu de funções e indicador de seleção do dock, entrada discreta de títulos, feedback tátil visual por pressão, animação de processamento vinculada à fase real da chegada e ícone de sucesso somente após confirmação do servidor. Não adiciona dependências, vídeo, temporizadores de confirmação, novos gestos obrigatórios ou alterações de dados. Mantém mapa e bloqueio de ações durante deslocamento. Respeita prefers-reduced-motion. A navegação lateral recebe microinterações; tooltip nativo existente preservado. Não há gesto deslizante obrigatório nem reprodução literal das referências. Branch isolada; deployment automático desativado para não herdar inadvertidamente o banco de produção. Homologação visual e CI necessárias antes de publicar.
+
+## Revisão 2 — interação perceptível
+Altura do painel animada por medida real (Web Animations), arraste com resistência, retorno e recolhimento imediato em movimento; indicador do dock lembra seleção entre páginas; dicas flutuantes no menu compacto; dock flutuante e menu de ações com profundidade. Confirmação por arraste com limiar de 82%, toque/teclado alternativos, sem modificar validações GPS ou API. Feedback de sucesso com anéis e assinatura visual. Nenhuma alteração de banco. Revisar dispositivos reais após CI.

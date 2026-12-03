@@ -12,6 +12,7 @@ import {FieldCompanyDialog} from '@/components/field-company-dialog';
 import {FieldNavigationMap,type ActiveLeg,type CurrentPosition,type FieldPlan} from '@/components/field-navigation-map';
 import {ArrowLeft,ArrowRight,Camera,CheckCircle2,LocateFixed,MapPin,Navigation,Route as RouteIcon,X,ExternalLink,RotateCcw,CornerUpLeft,CornerUpRight,MoveUp} from 'lucide-react';
 import {CrewTravelPanel} from '@/components/crew-travel-panel';
+import {MotionConfirm} from '@/components/motion-confirm';
 import {roadMapPoints} from '@/lib/field-map-direction';
 import {roadProgress} from '@/lib/road-progress';
 import {isRecentNavigationHandoff} from '@/lib/field-navigation-handoff';
@@ -612,7 +613,7 @@ function CampoGuiadoSession({id}:{id:string}){
       {error&&<button className="crew-subtle" onClick={()=>setRetryCount(v=>v+1)}>Tentar novamente</button>}
      </div>}
      {sentScreen&&<div className="crew-center-message crew-success-card motion-confirmed" role="status">
-      <span className="crew-success-emblem motion-success-emblem" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="24" cy="24" r="21" stroke="currentColor" strokeWidth="2" opacity=".3"/><path className="motion-success-check" d="M13 24l8 8 15-16" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></span><strong>VISITA ENVIADA!</strong>
+      <span className="crew-success-emblem motion-success-emblem" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="24" cy="24" r="21" stroke="currentColor" strokeWidth="2" opacity=".3"/><path className="motion-success-check" d="M13 24l8 8 15-16" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></span><strong>VISITA ENVIADA!</strong><span className="motion-success-kicker" aria-hidden="true">REGISTRO CONFIRMADO</span>
       <p>{sentName} registrada. Você pode seguir; a análise será realizada pela supervisão.</p>
      </div>}
      {!sentScreen&&stage==='done'&&<div className="crew-center-message" role="status">
@@ -737,7 +738,7 @@ function CampoGuiadoSession({id}:{id:string}){
      {error&&<p className="crew-inline-error" role="alert">{error}</p>}
      {gpsLowAccuracy&&<p className="crew-inline-info">O GPS está impreciso. Ative a localização precisa do aparelho e tente em local aberto, com o veículo parado. Precisamos de uma medição recente com margem de até 500 m.</p>}
      {distance!==null&&distance>500&&<p className="crew-inline-error">O GPS indica {fmtDistance(distance)} em linha reta até a coordenada cadastrada. Confirme o endereço antes de continuar.</p>}
-     <button type="button" className="crew-primary motion-confirm-action" aria-busy={busy} disabled={busy||driving} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
+     <MotionConfirm disabled={busy||driving} busy={busy} onConfirm={()=>void arrive()}/>
      <button type="button" className="crew-subtle" onClick={()=>setArrivalDialog(false)}>VOLTAR AO MAPA</button>
     </section>
    </div>}

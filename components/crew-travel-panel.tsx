@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Building2,ChevronDown,ChevronUp,ExternalLink,LocateFixed,MapPin,MoreHorizontal,Navigation,Maximize2,Minimize2} from 'lucide-react';
 
 type Props={
@@ -14,19 +14,35 @@ type SheetLevel='compact'|'details'|'actions';
 /** Map-first. Details are opt-in, and controls are locked while moving. */
 export function CrewTravelPanel(p:Props){
  const [level,setLevel]=useState<SheetLevel>('compact');
- const drag=useRef<{y:number;id:number}|null>(null),swiped=useRef(false);
+ const drag=useRef<{y:number;id:number}|null>(null),swiped=useRef(false),sheet=useRef<HTMLDivElement>(null),before=useRef<number|null>(null),animation=useRef<Animation|null>(null);
+ const resetDrag=()=>{sheet.current?.style.removeProperty('--hm-drag');sheet.current?.removeAttribute('data-dragging')};
  const sheetLevel=p.driving?'compact':level;
  const open=sheetLevel!=='compact',all=sheetLevel==='actions';
  const detailsId='crew-details-'+p.stopId;
  useEffect(()=>{if(p.driving)setLevel('compact')},[p.driving]);
- const change=(next:SheetLevel)=>{if(!p.driving)setLevel(next)};
+ useLayoutEffect(()=>{
+  const el=sheet.current,from=before.current;before.current=null;
+  if(!el)return;
+  if(p.driving||window.matchMedia('(prefers-reduced-motion: reduce)').matches){animation.current?.cancel();el.style.removeProperty('--hm-sheet-ceiling');el.style.removeProperty('--hm-drag');el.removeAttribute('data-dragging');return}
+  if(from===null||typeof el.animate!=='function')return;
+  animation.current?.cancel();el.style.removeProperty('--hm-sheet-ceiling');
+  const to=el.getBoundingClientRect().height;if(Math.abs(to-from)<2)return;
+  el.style.setProperty('--hm-sheet-ceiling',Math.max(from,to)+'px');
+  const run=el.animate([{height:from+'px'},{height:to+'px'}],{duration:420,easing:'cubic-bezier(.18,.84,.25,1)'});
+  animation.current=run;
+  const clear=()=>{if(animation.current===run){animation.current=null;el.style.removeProperty('--hm-sheet-ceiling')}};
+  run.onfinish=clear;run.oncancel=clear;
+  return()=>{run.cancel();clear()};
+ },[sheetLevel,p.driving]);
+ const change=(next:SheetLevel)=>{if(p.driving||next===sheetLevel)return;const el=sheet.current;if(el){before.current=el.getBoundingClientRect().height;animation.current?.cancel();el.style.removeProperty('--hm-sheet-ceiling')}setLevel(next)};
  const toggle=()=>{if(swiped.current){swiped.current=false;return}change(open?'compact':'details')};
  return <section className="crew-travel-footer crew-modern-footer" aria-label="Próxima empresa">
-  <div className={'crew-bottom-sheet crew-mapfirst-sheet crew-sheet-'+sheetLevel} data-sheet-level={sheetLevel} data-motion-panel={p.driving?"locked":"enabled"}>
+  <div ref={sheet} className={'crew-bottom-sheet crew-mapfirst-sheet crew-sheet-'+sheetLevel} data-sheet-level={sheetLevel} data-motion-panel={p.driving?"locked":"enabled"}>
    <button type="button" className="crew-sheet-handle" aria-label={open?'Recolher painel':'Expandir detalhes'} aria-expanded={open} aria-controls={detailsId} disabled={p.driving}
-    onPointerDown={e=>{if(p.driving)return;swiped.current=false;drag.current={y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId)}}
-    onPointerUp={e=>{const start=drag.current;drag.current=null;if(!start||start.id!==e.pointerId||p.driving)return;const delta=e.clientY-start.y;if(Math.abs(delta)<35)return;swiped.current=true;change(delta<0?(sheetLevel==='compact'?'details':'actions'):(sheetLevel==='actions'?'details':'compact'))}}
-    onPointerCancel={()=>{drag.current=null;swiped.current=false}} onClick={toggle}>
+    onPointerDown={e=>{if(p.driving)return;swiped.current=false;drag.current={y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);sheet.current?.setAttribute('data-dragging','true')}}
+    onPointerMove={e=>{const start=drag.current;if(!start||start.id!==e.pointerId||p.driving||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const delta=e.clientY-start.y;sheet.current?.style.setProperty('--hm-drag',Math.max(-34,Math.min(46,delta*.38))+'px')}}
+    onPointerUp={e=>{const start=drag.current;drag.current=null;resetDrag();if(!start||start.id!==e.pointerId||p.driving)return;const delta=e.clientY-start.y;if(Math.abs(delta)<35)return;swiped.current=true;change(delta<0?(sheetLevel==='compact'?'details':'actions'):(sheetLevel==='actions'?'details':'compact'))}}
+    onPointerCancel={()=>{drag.current=null;swiped.current=false;resetDrag()}} onLostPointerCapture={()=>{drag.current=null;resetDrag()}} onClick={toggle}>
     <span className="crew-sheet-handle-grip" aria-hidden="true"/><span>{p.driving?'Em deslocamento':open?'Recolher detalhes':'Detalhes da parada'}</span>{open?<ChevronDown size={16}/>:<ChevronUp size={16}/>}
    </button>
    <div className="crew-sheet-heading">
@@ -36,6 +52,7 @@ export function CrewTravelPanel(p:Props){
     </div>
     <div className="crew-sheet-distance"><strong>{p.distanceLabel}</strong><span>{p.distanceKind}{p.etaLabel?' · '+p.etaLabel:''}</span></div>
    </div>
+   <div className="motion-stop-progress" aria-label={p.completed+" de "+p.total+" paradas concluídas"}><span style={{width:Math.min(100,Math.max(0,p.completed/Math.max(1,p.total)*100))+"%"}}/></div>
    <div className="crew-sheet-actions">
     <button type="button" className="crew-arrived motion-confirm-action" disabled={p.busy||p.driving}
      title={p.driving?'Pare o veículo em segurança antes de registrar a chegada.':'Confirmar chegada com veículo parado'}

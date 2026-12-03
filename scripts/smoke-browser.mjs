@@ -172,6 +172,8 @@ try{
      await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).waitFor({state:'visible'});
      await page.getByRole('button',{name:'Mais opções',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'actions');
      assert.equal(await sheet.getAttribute('data-motion-panel'),'enabled');
+     await sheet.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
+     const expanded=await sheet.boundingBox();assert.ok(expanded&&compact&&expanded.height>=compact.height,'Painel expandido não pode diminuir');
      await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await sheet.locator('.motion-field-reveal').evaluate(el=>getComputedStyle(el).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
      await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
      await page.getByRole('button',{name:'Liberar o mapa',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
@@ -180,7 +182,7 @@ try{
      await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
      await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});
      const sim=confirm.getByRole('button',{name:'Simular chegada (QA)',exact:true});
-     assert.equal(await sim.count(),0);await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();
+     assert.equal(await sim.count(),0);const slider=confirm.getByRole('button',{name:'SIM, CHEGUEI'});await slider.waitFor({state:'visible'});await slider.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));const sliderBox=await slider.boundingBox();assert.ok(sliderBox);await page.mouse.move(sliderBox.x+25,sliderBox.y+sliderBox.height/2);await page.mouse.down();await page.mouse.move(sliderBox.x+sliderBox.width*.35,sliderBox.y+sliderBox.height/2,{steps:5});await page.mouse.up();assert.equal(arrivalAttempts,0);await slider.click();
      await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
      await confirm.getByRole('button',{name:'SIM, CHEGUEI'}).click();await page.getByText('FOTO DA FACHADA',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,2);
      // Generate a valid photo fixture with the same browser decoder used by the app.
