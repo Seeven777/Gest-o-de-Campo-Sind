@@ -142,8 +142,9 @@ try{
      const opening=await menu.evaluate(el=>{const a=el.getAnimations().find(a=>a.effect?.getTiming().duration===540);const frames=a?.effect?.getKeyframes?.()||[];return {active:!!a,from:frames[0]?.scale,to:frames.at(-1)?.scale}});assert.ok(opening.active&&opening.from!==opening.to,'Menu não realizou expansão geométrica: '+JSON.stringify(opening));
      assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")&&el.classList.contains('motion-morph-surface')),true);assert.equal(await page.locator('.horizon-motion-progress').count(),1);
      assert.equal(await page.locator(".motion-dock-indicator").getAttribute("aria-hidden"),"true");
-     const palette=await menu.evaluate(el=>({background:getComputedStyle(el).backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color}));
-     assert.equal(palette.background,'rgb(255, 255, 255)');assert.equal(palette.heading,'rgb(36, 33, 30)');
+     const palette=await menu.evaluate(el=>{const style=getComputedStyle(el),dock=getComputedStyle(document.querySelector('.glass-dock'));return {background:style.backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color,blur:style.backdropFilter,dockBlur:dock.backdropFilter,reflection:style.backgroundImage,supported:CSS.supports('backdrop-filter','blur(1px)')};});
+     assert.equal(palette.heading,'rgb(36, 33, 30)');assert.ok(palette.reflection.includes('gradient'));if(palette.supported){assert.ok(palette.blur.includes('blur('));assert.ok(palette.dockBlur.includes('blur('));assert.match(palette.background,/^rgba\(/);}
+
      await menu.getByRole('button',{name:'Fechar',exact:true}).click();const closing=page.locator('.dock-more-root[data-motion-closing=true]');await closing.waitFor({state:'attached',timeout:2000});assert.ok(await closing.locator('.motion-dock-sheet').evaluate(el=>getComputedStyle(el).animationName==='hm-deck-dismiss'));await menu.waitFor({state:'hidden'});
     }
     if(role==='admin'&&url==='/dashboard'){
@@ -171,6 +172,8 @@ try{
      const sheet=page.locator('.crew-mapfirst-sheet');
      assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      const assertSheet=async()=>{const layout=await sheet.evaluate(el=>{const b=el.getBoundingClientRect(),children=Array.from(el.children).filter(x=>x.getClientRects().length).map(x=>{const r=x.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}});return {display:getComputedStyle(el).display,direction:getComputedStyle(el).flexDirection,overflow:el.scrollWidth-el.clientWidth,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,stacked:children.every((r,i)=>i===0||r.top>=children[i-1].bottom-2),inside:children.every(r=>r.left>=b.left-1&&r.right<=b.right+1)}});assert.equal(layout.display,'flex');assert.equal(layout.direction,'column');assert.ok(layout.overflow<=2&&layout.inside&&layout.stacked&&layout.left>=-1&&layout.right<=layout.viewport+1,JSON.stringify(layout));};await assertSheet();
+     const glass=await sheet.evaluate(el=>({blur:getComputedStyle(el).backdropFilter,reflection:getComputedStyle(el).backgroundImage,supported:CSS.supports('backdrop-filter','blur(1px)')}));
+     assert.ok(glass.reflection.includes('gradient'));if(glass.supported)assert.ok(glass.blur.includes('blur('),'Painel não apresenta material de vidro');
      const theme=await page.locator('.crew-route-map').evaluate(el=>{const probe=document.createElement('div');probe.className='leaflet-container';const tile=document.createElement('div');tile.className='leaflet-tile-pane';probe.appendChild(tile);el.appendChild(probe);const style={background:getComputedStyle(probe).backgroundColor,filter:getComputedStyle(tile).filter};probe.remove();return style});
      assert.equal(theme.background,'rgb(24, 26, 28)');assert.ok(theme.filter.includes('invert(1)'), 'Tema escuro não aplicado aos tiles');
      const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});assert.equal(await discovery.count(),0);

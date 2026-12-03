@@ -12,7 +12,7 @@ export function MotionConfirm({disabled,busy,onConfirm}:{disabled:boolean;busy:b
  onPointerUp={event=>{const d=start.current;if(!d||d.id!==event.pointerId)return;const delta=event.clientX-d.x,progress=Math.max(0,delta)/d.span;if(Math.abs(delta)>8)suppress.current=true;reset();if(!disabled&&!busy&&progress>=.82){suppress.current=true;onConfirm()}}}
  onPointerCancel={()=>{suppress.current=true;reset()}} onLostPointerCapture={()=>{if(start.current){suppress.current=true;reset()}}}
  onClick={event=>{if(disabled||busy)return;if(event.detail===0||!suppress.current){suppress.current=false;onConfirm()}else suppress.current=false}}>
- <span className="motion-slide-fill" aria-hidden="true"/><span className="motion-slide-thumb" aria-hidden="true"><ArrowRight size={23}/></span>
+ <span className="motion-slide-fill" aria-hidden="true"/><span className="glass-slide-light" aria-hidden="true"/><span className="motion-slide-thumb" aria-hidden="true"><ArrowRight size={23}/></span>
  <span className="motion-slide-title">{busy?'REGISTRANDO...':'SIM, CHEGUEI'}</span><span className="motion-slide-hint">Deslize ou toque para confirmar</span>
  </button>
 }

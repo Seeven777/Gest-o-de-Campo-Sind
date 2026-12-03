@@ -41,3 +41,25 @@
  .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
 }
 @media(prefers-reduced-motion:reduce){.horizon-sheet-v3 .motion-more-field,.horizon-sheet-v3 .motion-more-field svg{transition:none!important}}
+
+/* Liquid glass is confined to the control surface, never the map tiles. */
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3{
+ border:1px solid rgba(255,255,255,.88)!important;
+ background:linear-gradient(145deg,rgba(255,255,255,.40),rgba(255,239,223,.13) 72%),#fdfbf8!important;
+ box-shadow:0 20px 50px #0006,0 2px 8px #0002,inset 0 1px 1px #fff,inset 0 -1px 1px #9c68441a!important;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3[data-motion-panel=enabled]{
+  background:linear-gradient(145deg,rgba(255,255,255,.28),rgba(255,239,223,.09) 74%),rgba(253,250,246,.88)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%);
+ }
+}
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3[data-motion-panel=locked]{-webkit-backdrop-filter:none;backdrop-filter:none;background:#fdfbf8!important}
+.horizon-sheet-v3 .crew-sheet-handle-grip{background:linear-gradient(#a8a39d,#d0cbc5);box-shadow:inset 0 1px 1px #fff9}
+.horizon-sheet-v3 .crew-sheet-actions .crew-arrived:not(:disabled){background:linear-gradient(145deg,#ffb16c -15%,#ff8a31 45%,#f47519 100%)!important;box-shadow:inset 0 1px 1px #fff9,0 6px 16px #ed771f36!important;border:1px solid #f48c3b!important}
+.horizon-sheet-v3 .motion-stop-progress{background:#d4c7b64d}
+.horizon-sheet-v3 .motion-stop-progress>span{background:linear-gradient(90deg,#f26b1d,#ffb474);box-shadow:0 0 9px #f26b1d75}
+.horizon-sheet-v3 .motion-more-field[aria-expanded=true]{background:linear-gradient(145deg,#fff3e6,#ffdfc0)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3[data-motion-panel]{background:#fff!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+}

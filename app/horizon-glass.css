@@ -1,0 +1,66 @@
+/* HORIZON GLASS — optical materials for interactive surfaces, not data grids. */
+:root{--hg-light:rgba(255,255,255,.86);--hg-edge:rgba(255,255,255,.92);--hg-ink:#24211e;--hg-orange:#f26b1d;--hg-shadow:0 20px 60px rgba(35,25,17,.18),0 4px 12px rgba(35,25,17,.08),inset 0 1px 1px #fff;--hg-spring:cubic-bezier(.16,.88,.25,1.1)}
+@keyframes hg-reflect{0%{opacity:0;translate:-80% 0}25%{opacity:.6}100%{opacity:0;translate:100% 0}}
+@keyframes hg-light-release{0%{opacity:.1;scale:.8}35%{opacity:1;scale:1.06}100%{opacity:0;scale:1.15}}
+/* Fallback is solid. Glass is enabled only with real backdrop support. */
+.app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface{
+ background-color:#fff!important;background-image:linear-gradient(145deg,#ffffff80,#ffe8d222 68%,#fff5)!important;
+ border:1px solid var(--hg-edge)!important;border-radius:32px!important;box-shadow:var(--hg-shadow)!important;
+}
+.app-shell:not(.journey-shell) .dock-more-root .dock-more-link{
+ background:linear-gradient(145deg,#ffffffd6,#f2eae39c)!important;border:1px solid #ffffffba!important;
+ box-shadow:0 3px 8px #45301b09,inset 0 1px 1px #fff!important;border-radius:19px;
+ transition:scale 260ms var(--hg-spring),box-shadow 220ms,background-color 220ms;
+}
+.app-shell:not(.journey-shell) .dock-more-root .dock-more-link.active{background:linear-gradient(145deg,#fff7ee,#ffdfc2)!important;border-color:#efc7a6!important;box-shadow:inset 0 1px 1px #fff,0 3px 10px #f26b1d20!important}
+.app-shell:not(.journey-shell) .dock-more-root .dock-more-link-icon{background:linear-gradient(140deg,#fff,#f1d8c4)!important;box-shadow:inset 0 1px 1px #fff,0 2px 5px #39261710}
+.app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop{background:rgba(22,18,15,.40)!important}
+@media(max-width:999px){
+ .app-shell:not(.journey-shell) .role-dock.glass-dock{
+  background-color:#fff!important;background-image:linear-gradient(145deg,#ffffffaa,#ffe5cd24 76%)!important;
+  border:1px solid #ffffffed!important;border-radius:29px!important;box-shadow:0 14px 40px #31211629,0 4px 12px #31211610,inset 0 1px 1px #fff!important;
+ }
+ .app-shell:not(.journey-shell) .glass-dock .motion-dock-indicator{background:linear-gradient(145deg,#fff4e9,#ffd6b4)!important;border:1px solid #fff8!important;box-shadow:inset 0 1px 2px #fff,0 3px 10px #ed81302b!important;border-radius:22px!important}
+ .app-shell:not(.journey-shell) .glass-dock .role-dock-item.is-active{color:#943d0a;background:transparent!important}
+}
+.mobility-home .mobility-dock{background-color:#fff!important;background-image:linear-gradient(145deg,#ffffffab,#ffe4ca24)!important;border:1px solid #fff!important;box-shadow:0 13px 38px #24190e25,inset 0 1px 1px #fff!important}
+.mobility-home .mobility-dock span{background:linear-gradient(145deg,#fff,#f0eae3);box-shadow:inset 0 1px 1px #fff,0 2px 7px #32211610}
+.mobility-home .mobility-dock [aria-current=page] span{background:linear-gradient(145deg,#ffbd80,#f77b24);box-shadow:inset 0 1px 1px #fff9,0 4px 15px #f26b1d40}
+.mobility-home .mobility-cta{background:linear-gradient(135deg,#ffb16c,#ff8a31 48%,#ee721a)!important;border:1px solid #ffb77c;box-shadow:inset 0 1px 1px #fff9,0 8px 24px #f26b1d30;transition:scale 240ms var(--hg-spring),box-shadow 240ms}
+.mobility-home .mobility-cta-arrow{background:linear-gradient(145deg,#43403c,#1b1816);border:1px solid #ffffff33;box-shadow:inset 0 1px 1px #fff4}
+.app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{
+ background-color:#fff!important;background-image:linear-gradient(145deg,#ffffff90,#ffe7d324 75%)!important;border:1px solid #fff!important;
+ box-shadow:var(--hg-shadow)!important;border-radius:28px!important
+}
+:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{background:#20191166}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface{background-color:rgba(250,247,243,.86)!important;backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
+ .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock{background-color:rgba(250,247,243,.76)!important;backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%)}
+ .app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:rgba(252,249,245,.90)!important;backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%)}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+}
+.crew-root .motion-slide-confirm{background:linear-gradient(150deg,#4b443c,#24211f 65%)!important;border:1px solid #4f4940!important;box-shadow:inset 0 1px 2px #ffffff30,0 8px 22px #261b1728!important}
+.crew-root .motion-slide-fill{background:linear-gradient(90deg,#e96312,#ffb56d)!important;box-shadow:0 0 24px #ff9c4d6b}
+.crew-root .motion-slide-thumb{background:radial-gradient(ellipse at 28% 12%,#fff8d9b8,transparent 54%),linear-gradient(150deg,#ffb96f,#f26b1d 78%)!important;border:1px solid #ffd4ab99;box-shadow:inset 0 1px 2px #fff9,0 3px 12px #0004,0 0 16px #f26b1d5c!important}
+.glass-slide-light{position:absolute;inset:1px 1px auto;height:50%;border-radius:99px;pointer-events:none;background:linear-gradient(110deg,transparent,#fff2,transparent);opacity:.55}
+.crew-root .motion-slide-confirm[data-dragging=true] .glass-slide-light{opacity:.9}
+.crew-root .motion-confirmed .motion-success-emblem{background:radial-gradient(circle at 30% 15%,#fff,#e5f6e9 50%,#c4ebd1)!important;box-shadow:0 0 28px #51bd7840,inset 0 1px 2px #fff}
+.crew-root .motion-confirmed .motion-success-check{filter:drop-shadow(0 1px 3px #31975c38)}
+@media(hover:hover) and (pointer:fine){
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-link:hover{box-shadow:0 8px 20px #56341a17,inset 0 1px 1px #fff!important;scale:1.025}
+ .mobility-home .mobility-cta:hover{box-shadow:0 10px 30px #f26b1d4a,inset 0 1px 1px #fff9}
+}
+.app-shell:not(.journey-shell) .dock-more-root .dock-more-link:active,.mobility-home .mobility-cta:active{scale:.95}
+@keyframes hg-screen-old{from{opacity:1;transform:translateX(0) scale(1);filter:blur(0)}to{opacity:.12;transform:translateX(-10%) scale(.94);filter:blur(2px)}}
+@keyframes hg-screen-new{0%{opacity:.25;transform:translateX(14%) scale(.95);filter:blur(2px)}80%{opacity:1;transform:translateX(-.6%) scale(1);filter:blur(0)}100%{opacity:1;transform:translateX(0) scale(1);filter:blur(0)}}
+html.horizon-native-transition::view-transition-old(horizon-workspace){animation:hg-screen-old 390ms cubic-bezier(.3,.1,.4,1) both}
+html.horizon-native-transition::view-transition-new(horizon-workspace){animation:hg-screen-new 520ms cubic-bezier(.16,1,.3,1) both}
+@media(prefers-reduced-motion:reduce){
+ html.horizon-native-transition::view-transition-old(horizon-workspace),html.horizon-native-transition::view-transition-new(horizon-workspace){animation:none!important}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-link,.mobility-home .mobility-cta{transition:none!important}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-link:hover,.app-shell:not(.journey-shell) .dock-more-root .dock-more-link:active,.mobility-home .mobility-cta:active{scale:1}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock,.app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface,.app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:#fff!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
