@@ -8,7 +8,7 @@
  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:thin;
  background:#fdfbf8!important;border-radius:25px!important;padding:10px 14px 14px!important;gap:9px!important;
 }
-.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,36dvh)!important}
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,36dvh)!important}
 .horizon-sheet-v3>*{flex:0 0 auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
 .crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-handle{width:100%!important;min-height:36px;align-self:stretch;justify-content:center;white-space:normal}
 .crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-heading{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(76px,auto)!important;gap:10px;align-items:center;width:100%!important}
@@ -38,6 +38,6 @@
 }
 @media(max-height:460px) and (orientation:landscape){
  .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3{inset:auto 7px 7px auto!important;width:min(345px,calc(50% - 14px))!important;max-width:calc(50% - 14px)!important;max-height:var(--hm-sheet-ceiling,86dvh)!important}
- .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
 }
 @media(prefers-reduced-motion:reduce){.horizon-sheet-v3 .motion-more-field,.horizon-sheet-v3 .motion-more-field svg{transition:none!important}}
