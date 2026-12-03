@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
+import {navigateWithMotion} from '@/lib/motion-navigation';
 import {useLayoutEffect,useRef,type CSSProperties} from 'react';
 import {Building2,Camera,CheckCheck,House,MoreHorizontal,Route,Wallet,Users,type LucideIcon} from 'lucide-react';
 export type DockRole='admin'|'supervisor'|'agent'|'cadastro'|'rh';
@@ -38,6 +40,7 @@ function current(path:string,item:NavItem){
 }
 const previousSelection:Partial<Record<DockRole,number>>={};
 export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pathname:string;onMore:(event:React.MouseEvent<HTMLButtonElement>)=>void;moreOpen?:boolean}){
+ const router=useRouter();
  const count=sections[role].length+1,selected=moreOpen?count-1:sections[role].findIndex(item=>current(pathname,item));
  const track=useRef<HTMLDivElement>(null),indicator=useRef<HTMLSpanElement>(null);
  useLayoutEffect(()=>{const last=previousSelection[role];previousSelection[role]=selected;if(last===undefined||last<0||selected<0||last===selected||!track.current||!indicator.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const el=indicator.current,delta=(last-selected)*(track.current.clientWidth+3)/count;const a=el.animate([{transform:`translateX(${delta}px) scaleX(.83)`},{transform:'translateX(0) scaleX(1.04)',offset:.78},{transform:'translateX(0) scaleX(1)'}],{duration:390,easing:'cubic-bezier(.19,.85,.3,1)'});return()=>a.cancel()},[role,selected,count]);
@@ -47,7 +50,7 @@ export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pa
    <span ref={indicator} className="motion-dock-indicator" aria-hidden="true"/>
    {sections[role].map(item=>{
     const active=current(pathname,item),Icon=item.icon;
-    return <Link href={item.href} key={item.href} title={item.label} aria-current={active?'page':undefined}
+    return <Link href={item.href} key={item.href} onNavigate={event=>navigateWithMotion(event,item.href,router.push)} title={item.label} aria-current={active?'page':undefined}
       className={['role-dock-item',active?'is-active':'',item.featured?'is-featured':''].filter(Boolean).join(' ')}>
      <span className="role-dock-icon"><Icon size={item.featured?25:23} strokeWidth={active?2.4:2} aria-hidden="true"/></span>
      <span className="role-dock-label">{item.label}</span>

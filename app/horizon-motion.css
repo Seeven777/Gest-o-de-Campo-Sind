@@ -154,3 +154,42 @@
  .dock-more-root[data-motion-closing=true] .motion-dock-sheet,.dock-more-root[data-motion-closing=true] .dock-more-backdrop{animation:none!important}
  .app-shell:not(.journey-shell),.app-shell:not(.journey-shell) :is(button,.button,.side-link,.workspace-tab,.role-dock-item,.dock-more-link),.crew-root:not(.crew-is-moving) .navigator-answer,.crew-root:not(.crew-is-moving) .crew-question-meter>span{transition:none!important}
 }
+
+/* Version 5: actual shared-surface navigation + disclosure and dialog motion. */
+@keyframes hm-screen-out{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:.25;transform:translateX(-7%) scale(.94)}}
+@keyframes hm-screen-in{from{opacity:.25;transform:translateX(12%) scale(.96)}to{opacity:1;transform:translateX(0) scale(1)}}
+@keyframes hm-surface-open{0%{opacity:0;scale:.84;translate:0 32px}70%{opacity:1;scale:1.012;translate:0 -2px}100%{opacity:1;scale:1;translate:0 0}}
+@keyframes hm-disclosure-in{from{opacity:0;translate:0 -10px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
+@keyframes hm-glass-in{from{opacity:0}to{opacity:1}}
+/* The outer shell remains fixed; only the named workspace surface slides. */
+html.horizon-native-transition .app-shell:not(.journey-shell) .page-wrap{view-transition-name:horizon-workspace}
+html.horizon-native-transition::view-transition-old(root),html.horizon-native-transition::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.horizon-native-transition::view-transition-old(horizon-workspace){animation:hm-screen-out 390ms cubic-bezier(.3,.1,.4,1) both}
+html.horizon-native-transition::view-transition-new(horizon-workspace){animation:hm-screen-in 520ms cubic-bezier(.16,1,.3,1) both}
+html.horizon-native-transition::view-transition-group(horizon-workspace){animation-duration:520ms;overflow:hidden}
+html.horizon-native-transition .motion-page-heading,html.horizon-native-transition .motion-workspace>.studio-page-banner,html.horizon-native-transition .motion-workspace>.workspace-tabs{animation:none!important}
+:where(.app-shell:not(.journey-shell)) :is(.horizon-search-dialog,.company-identity-dialog)[open]{animation:hm-surface-open 490ms cubic-bezier(.18,.84,.24,1) both}
+:is(.horizon-search-dialog,.company-identity-dialog)[open]::backdrop{animation:hm-glass-in 330ms ease-out both}
+.app-shell:not(.journey-shell) details[open]>:not(summary){animation:hm-disclosure-in 360ms cubic-bezier(.16,1,.3,1) both}
+.app-shell:not(.journey-shell) details>summary{transition:background-color 200ms,scale 220ms var(--hm-spring)}
+.app-shell:not(.journey-shell) details>summary:active{scale:.98}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content){
+ .app-shell:not(.journey-shell) details{interpolate-size:allow-keywords}
+ .app-shell:not(.journey-shell) details::details-content{height:0;opacity:0;overflow:clip;transition:height 420ms cubic-bezier(.16,1,.3,1),opacity 260ms,content-visibility 420ms allow-discrete}
+ .app-shell:not(.journey-shell) details[open]::details-content{height:auto;opacity:1}
+ .app-shell:not(.journey-shell) details[open]>:not(summary){animation:none}
+}
+.horizon-motion-check{margin-bottom:18px}
+.horizon-motion-check .motion-check-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.horizon-motion-check .motion-check-sample{border:1px solid #e7dcd1;background:#fffaf5;border-radius:18px;padding:12px;overflow:hidden}
+.motion-check-sample>summary{display:flex;align-items:center;justify-content:space-between;min-height:42px;list-style:none;cursor:pointer;font-weight:800;color:#543522}
+.motion-check-sample>summary::-webkit-details-marker{display:none}
+.motion-check-sample>summary svg{transition:rotate 350ms var(--hm-spring)}
+.motion-check-sample[open]>summary svg{rotate:180deg}
+.motion-check-demo{padding:16px 5px 5px}
+.motion-check-demo strong{display:block;color:#bc4f09;font-size:18px}
+@media(prefers-reduced-motion:reduce){
+ html.horizon-native-transition::view-transition-old(horizon-workspace),html.horizon-native-transition::view-transition-new(horizon-workspace){animation:none!important}
+ :is(.horizon-search-dialog,.company-identity-dialog)[open],:is(.horizon-search-dialog,.company-identity-dialog)[open]::backdrop,.app-shell:not(.journey-shell) details[open]>:not(summary){animation:none!important}
+ .app-shell:not(.journey-shell) details::details-content,.app-shell:not(.journey-shell) details>summary,.motion-check-sample>summary svg{transition:none!important}
+}

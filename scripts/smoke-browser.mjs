@@ -49,7 +49,8 @@ try{
   for(const [role,url] of cases){
    if(size.tablet&&!tabletCases.has(url))continue;
    if(size.navigationOnly&&url!=='/campo/'+navigationRouteId)continue;
-   const context=await browser.newContext({viewport:{width:size.width,height:size.height},hasTouch:!!size.tablet||size.name.startsWith('mobile'),locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
+   const recordMotion=size.name==='mobile'&&((role==='admin'&&url==='/dashboard')||(role==='agent'&&url==='/campo/'+navigationRouteId));
+   const context=await browser.newContext({...(recordMotion?{recordVideo:{dir:path.join(output,'motion-videos'),size:{width:size.width,height:size.height}}}:{}),viewport:{width:size.width,height:size.height},hasTouch:!!size.tablet||size.name.startsWith('mobile'),locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
    // Expense transitions below are simulated in this browser context only.
    const financeCase=role==='rh'&&url==='/reembolsos';
    const identityCase=role==='admin'&&url==='/empresas';
@@ -148,10 +149,12 @@ try{
     if(role==='admin'&&url==='/dashboard'){
      await page.getByRole('button',{name:'Buscar área de trabalho'}).click();
      const search=page.getByRole('dialog',{name:'Ir para uma área'});
+     await search.waitFor({state:'visible'});assert.ok(await search.evaluate(el=>getComputedStyle(el).animationName==='hm-surface-open'||matchMedia('(prefers-reduced-motion: reduce)').matches),'Busca sem transição de abertura');
      await search.getByRole('textbox').fill('pagamentos');
      await search.getByRole('link',{name:'Reembolsos'}).waitFor({state:'visible'});
      assert.equal(await search.getByRole('link').count(),1);
      await search.getByRole('button',{name:'Fechar busca'}).click();
+     if(size.name==='mobile'){await page.getByRole('navigation',{name:'Áreas principais'}).getByRole('link',{name:'Captação'}).click();await page.waitForURL('**/empresas');await page.locator('[data-horizon-screen="/empresas"]').waitFor({state:'visible',timeout:15000});await page.waitForFunction(()=>!document.documentElement.classList.contains('horizon-native-transition'),{},{timeout:5000});}
     }
     if(role==='agent'&&url==='/configuracoes'){
      await page.getByRole('button',{name:'Verificar recursos do dispositivo'}).click();
@@ -238,7 +241,7 @@ try{
     await page.screenshot({path:path.join(output,key+'.png'),animations:'disabled',timeout:5000});
     checked++;console.log('BROWSER OK',key);
    }catch(e){const diagnostic=navigationCase?{arrivalAttempts,photoAttempts,finished,screen:(await page.locator('body').innerText().catch(()=>'' )).slice(0,1200)}:undefined;failures.push({key,error:e instanceof Error?e.message:String(e),errors,diagnostic});console.error('BROWSER FALHA',key,e instanceof Error?e.message:e);if(diagnostic)console.error('DIAGNÓSTICO SINTÉTICO',JSON.stringify(diagnostic));await page.screenshot({path:path.join(output,key+'-failure.png'),animations:'disabled',timeout:5000}).catch(()=>{});}
-   finally{await context.close();}
+   finally{await context.close();if(recordMotion&&page.video())await page.video().saveAs(path.join(output,'motion-'+key+'.webm'));}
   }
  }
 }finally{await browser.close();}

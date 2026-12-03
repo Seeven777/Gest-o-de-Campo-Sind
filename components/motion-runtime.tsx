@@ -34,7 +34,7 @@ export function MotionRuntime(){
    const screen=Array.from(document.querySelectorAll<HTMLElement>('[data-horizon-screen]')).find(el=>el.getAttribute('data-horizon-screen')===pathname);
    if(!screen)return;
    if(!ready){ready=true;window.dispatchEvent(new Event('horizon-screen-ready'))}
-   if(media.matches||screen.querySelector('.crew-navigation-mode,.crew-is-moving')||remaining<=0)return;
+   if(media.matches||document.documentElement.classList.contains('horizon-native-transition')||screen.querySelector('.crew-navigation-mode,.crew-is-moving')||remaining<=0)return;
    const home=screen.querySelector('.mobility-home');
    const items=home?home.querySelectorAll<HTMLElement>('.mobility-header,.mobility-intro,.mobility-route-controls,.mobility-empty'):screen.querySelectorAll<HTMLElement>(':scope > .page-heading,:scope > .workspace-tabs,:scope > .studio-page-banner,.overview-hero,.overview-metric,.horizon-metric,:scope > .panel,:scope > .card,:scope > .registration-panel,:scope > .expense-panel');
    let index=0;

@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {Portal} from '@/components/portal';
 import {DeviceReadiness} from '@/components/device-readiness';
+import {MotionReadiness} from '@/components/motion-readiness';
 import {OperationalIssues} from '@/components/operational-issues';
 import {StudioPageBanner} from '@/components/studio-page-banner';
 import {ArrowRight,CheckCircle2,Database,ShieldAlert,Users} from 'lucide-react';
@@ -38,6 +39,7 @@ export default function Configuracoes(){
    <p className="muted">As permissões são definidas pela administração. A recuperação de senha utiliza o fluxo seguro de autenticação.</p>
   </section>
   {data&&<DeviceReadiness agent={data.profile.role==='agent'}/>}
+  {data&&<MotionReadiness/>}
   {data?.administrator&&<>
    <section className="panel" style={{marginBottom:18}}>
     <div className="panel-title"><div><small>PREPARAÇÃO DO SISTEMA</small><h2>Estado dos serviços</h2></div><Database size={24} color="#d46d24"/></div>
