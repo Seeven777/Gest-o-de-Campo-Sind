@@ -6,7 +6,7 @@ type Props={
  stopId:string;index:number;total:number;completed:number;name:string;address?:string;addressOnly?:boolean;distanceLabel:string;distanceKind:string;etaLabel?:string;
  wazeUrl:string|null;driving:boolean;busy:boolean;gpsUnavailable:boolean;
  gpsMessage:string;navigationError:boolean;error:string;directionVisible?:boolean;roadVisible?:boolean;approximateOrigin?:boolean;routingBusy?:boolean;routingMessage?:string;onRetryRoute?:()=>void;onFitRoute?:()=>void;following?:boolean;onFollowRoute?:()=>void;
- onArrive:()=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
+ onArrive:(event:React.MouseEvent<HTMLButtonElement>)=>void;onGpsFix:()=>void;onReport:()=>void;onBreak:()=>void;onAddCompany:()=>void;
  onBlockedWaze:()=>void;onWazeOpen:()=>void;
 };
 
@@ -28,18 +28,18 @@ export function CrewTravelPanel(p:Props){
   animation.current?.cancel();el.style.removeProperty('--hm-sheet-ceiling');
   const to=el.getBoundingClientRect().height;if(Math.abs(to-from)<2)return;
   el.style.setProperty('--hm-sheet-ceiling',Math.max(from,to)+'px');
-  const run=el.animate([{height:from+'px'},{height:to+'px'}],{duration:420,easing:'cubic-bezier(.18,.84,.25,1)'});
-  animation.current=run;
-  const clear=()=>{if(animation.current===run){animation.current=null;el.style.removeProperty('--hm-sheet-ceiling')}};
+  const run=el.animate([{height:from+'px'},{height:to+'px'}],{duration:480,easing:'cubic-bezier(.16,1,.3,1)'});
+  animation.current=run;el.dataset.motionHeight='animating';
+  const clear=()=>{if(animation.current===run){animation.current=null;delete el.dataset.motionHeight;el.style.removeProperty('--hm-sheet-ceiling')}};
   run.onfinish=clear;run.oncancel=clear;
   return()=>{run.cancel();clear()};
  },[sheetLevel,p.driving]);
  const change=(next:SheetLevel)=>{if(p.driving||next===sheetLevel)return;const el=sheet.current;if(el){before.current=el.getBoundingClientRect().height;animation.current?.cancel();el.style.removeProperty('--hm-sheet-ceiling')}setLevel(next)};
  const toggle=()=>{if(swiped.current){swiped.current=false;return}change(open?'compact':'details')};
  return <section className="crew-travel-footer crew-modern-footer" aria-label="Próxima empresa">
-  <div ref={sheet} className={'crew-bottom-sheet crew-mapfirst-sheet crew-sheet-'+sheetLevel} data-sheet-level={sheetLevel} data-motion-panel={p.driving?"locked":"enabled"}>
+  <div ref={sheet} className={'crew-bottom-sheet crew-mapfirst-sheet horizon-sheet-v3 crew-sheet-'+sheetLevel} data-sheet-level={sheetLevel} data-motion-panel={p.driving?"locked":"enabled"}>
    <button type="button" className="crew-sheet-handle" aria-label={open?'Recolher painel':'Expandir detalhes'} aria-expanded={open} aria-controls={detailsId} disabled={p.driving}
-    onPointerDown={e=>{if(p.driving)return;swiped.current=false;drag.current={y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);sheet.current?.setAttribute('data-dragging','true')}}
+    onPointerDown={e=>{if(p.driving||e.button!==0||!e.isPrimary)return;swiped.current=false;drag.current={y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);sheet.current?.setAttribute('data-dragging','true')}}
     onPointerMove={e=>{const start=drag.current;if(!start||start.id!==e.pointerId||p.driving||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const delta=e.clientY-start.y;sheet.current?.style.setProperty('--hm-drag',Math.max(-34,Math.min(46,delta*.38))+'px')}}
     onPointerUp={e=>{const start=drag.current;drag.current=null;resetDrag();if(!start||start.id!==e.pointerId||p.driving)return;const delta=e.clientY-start.y;if(Math.abs(delta)<35)return;swiped.current=true;change(delta<0?(sheetLevel==='compact'?'details':'actions'):(sheetLevel==='actions'?'details':'compact'))}}
     onPointerCancel={()=>{drag.current=null;swiped.current=false;resetDrag()}} onLostPointerCapture={()=>{drag.current=null;resetDrag()}} onClick={toggle}>
@@ -75,7 +75,7 @@ export function CrewTravelPanel(p:Props){
     {(p.directionVisible||p.roadVisible)&&<div className="horizon-map-legend" role="status"><span className={p.roadVisible?'road':'direction'} aria-hidden="true"/>{p.roadVisible?(p.approximateOrigin?'Percurso viário · origem aproximada':'Percurso viário calculado'):'Direção aproximada · linha reta'}</div>}
     {p.navigationError&&<p className="crew-sheet-note">{p.routingMessage||(p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Não foi possível obter o percurso pelas ruas. Use o Waze com o veículo parado.')}</p>}
     {p.navigationError&&p.onRetryRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy||p.routingBusy} onClick={p.onRetryRoute}>Tentar recalcular percurso</button>}
-    <button type="button" className="crew-more-trigger" aria-expanded={all} aria-controls={'crew-more-'+p.stopId} disabled={p.driving} onClick={()=>change(all?'details':'actions')}><MoreHorizontal size={18}/> {all?'Menos opções':'Mais opções'}{all?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</button>
+    <button type="button" className="crew-more-trigger motion-more-field" aria-expanded={all} aria-controls={'crew-more-'+p.stopId} disabled={p.driving} onClick={()=>change(all?'details':'actions')}><MoreHorizontal size={18}/> {all?'Menos opções':'Mais opções'}{all?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</button>
     {all&&<div id={'crew-more-'+p.stopId} className="crew-mapfirst-tools motion-field-actions">
      {p.following&&p.roadVisible&&p.onFitRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy} onClick={()=>{p.onFitRoute?.();change('compact')}}><Maximize2 size={18}/> Ver percurso completo</button>}
      <button type="button" className="crew-add-company" aria-label="Adicionar empresa encontrada" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa</button>

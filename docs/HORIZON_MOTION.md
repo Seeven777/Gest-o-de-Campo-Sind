@@ -4,3 +4,6 @@ Primeiro lote: expansão de detalhes e entrada escalonada das ações, menu de f
 
 ## Revisão 2 — interação perceptível
 Altura do painel animada por medida real (Web Animations), arraste com resistência, retorno e recolhimento imediato em movimento; indicador do dock lembra seleção entre páginas; dicas flutuantes no menu compacto; dock flutuante e menu de ações com profundidade. Confirmação por arraste com limiar de 82%, toque/teclado alternativos, sem modificar validações GPS ou API. Feedback de sucesso com anéis e assinatura visual. Nenhuma alteração de banco. Revisar dispositivos reais após CI.
+
+## Revisão 3 — expansão contextual e layout isolado
+Painel de campo deixa de depender do grid implícito legado: pilha flex vertical, largura limitada, rolagem interna vertical e checagem da geometria de todos os filhos. Testes de navegador agora incluem 320 e 354 px na jornada, além dos tamanhos anteriores. Botão de chegada e Mais originam a expansão da superfície por geometria real (WAAPI), com fallback sem animação e sem alteração na autorização. Não promete reprodução literal dos vídeos. A homologação visual em aparelho continua necessária.

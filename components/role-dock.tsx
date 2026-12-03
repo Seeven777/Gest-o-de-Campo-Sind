@@ -37,7 +37,7 @@ function current(path:string,item:NavItem){
  return paths.some(h=>path===h||path.startsWith(h+'/'));
 }
 const previousSelection:Partial<Record<DockRole,number>>={};
-export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pathname:string;onMore:()=>void;moreOpen?:boolean}){
+export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pathname:string;onMore:(event:React.MouseEvent<HTMLButtonElement>)=>void;moreOpen?:boolean}){
  const count=sections[role].length+1,selected=moreOpen?count-1:sections[role].findIndex(item=>current(pathname,item));
  const track=useRef<HTMLDivElement>(null),indicator=useRef<HTMLSpanElement>(null);
  useLayoutEffect(()=>{const last=previousSelection[role];previousSelection[role]=selected;if(last===undefined||last<0||selected<0||last===selected||!track.current||!indicator.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const el=indicator.current,delta=(last-selected)*(track.current.clientWidth+3)/count;const a=el.animate([{transform:`translateX(${delta}px) scaleX(.83)`},{transform:'translateX(0) scaleX(1.04)',offset:.78},{transform:'translateX(0) scaleX(1)'}],{duration:390,easing:'cubic-bezier(.19,.85,.3,1)'});return()=>a.cancel()},[role,selected,count]);

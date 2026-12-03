@@ -38,7 +38,7 @@ const cases=[
  ...['/cadastros','/configuracoes'].map(url=>['cadastro',url]),
  ...['/reembolsos','/configuracoes'].map(url=>['rh',url])
 ];
-const sizes=[{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900},{name:'tablet-portrait',width:820,height:1180,tablet:true},{name:'tablet-landscape',width:1180,height:820,tablet:true}];
+const sizes=[{name:'mobile-narrow',width:320,height:740,navigationOnly:true},{name:'mobile-354',width:354,height:654,navigationOnly:true},{name:'mobile',width:390,height:844},{name:'desktop',width:1440,height:900},{name:'tablet-portrait',width:820,height:1180,tablet:true},{name:'tablet-landscape',width:1180,height:820,tablet:true}];
 const tabletCases=new Set(['/dashboard','/rotas','/campo/'+navigationRouteId,'/campo/'+draftRouteId,'/cadastros','/reembolsos','/configuracoes']);
 const output=path.resolve('browser-smoke-results');
 await mkdir(output,{recursive:true});
@@ -48,6 +48,7 @@ try{
  for(const size of sizes){
   for(const [role,url] of cases){
    if(size.tablet&&!tabletCases.has(url))continue;
+   if(size.navigationOnly&&url!=='/campo/'+navigationRouteId)continue;
    const context=await browser.newContext({viewport:{width:size.width,height:size.height},hasTouch:!!size.tablet||size.name==='mobile',locale:'pt-BR',timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
    // Expense transitions below are simulated in this browser context only.
    const financeCase=role==='rh'&&url==='/reembolsos';
@@ -137,7 +138,7 @@ try{
      await page.getByRole('button',{name:'Abrir todas as funções'}).click();
      const menu=page.getByRole('dialog',{name:'Áreas de trabalho'});
      await menu.waitFor({state:'visible'});
-     assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")),true);
+     assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")&&el.classList.contains('motion-morph-surface')),true);
      assert.equal(await page.locator(".motion-dock-indicator").getAttribute("aria-hidden"),"true");
      const palette=await menu.evaluate(el=>({background:getComputedStyle(el).backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color}));
      assert.equal(palette.background,'rgb(255, 255, 255)');assert.equal(palette.heading,'rgb(36, 33, 30)');
@@ -161,6 +162,7 @@ try{
      const arrival=page.getByRole('button',{name:'Cheguei ao local',exact:true});await arrival.waitFor({state:'visible'});
      const sheet=page.locator('.crew-mapfirst-sheet');
      assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
+     const assertSheet=async()=>{const layout=await sheet.evaluate(el=>{const b=el.getBoundingClientRect(),children=Array.from(el.children).filter(x=>x.getClientRects().length).map(x=>{const r=x.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}});return {display:getComputedStyle(el).display,direction:getComputedStyle(el).flexDirection,overflow:el.scrollWidth-el.clientWidth,left:b.left,right:b.right,viewport:document.documentElement.clientWidth,stacked:children.every((r,i)=>i===0||r.top>=children[i-1].bottom-2),inside:children.every(r=>r.left>=b.left-1&&r.right<=b.right+1)}});assert.equal(layout.display,'flex');assert.equal(layout.direction,'column');assert.ok(layout.overflow<=2&&layout.inside&&layout.stacked&&layout.left>=-1&&layout.right<=layout.viewport+1,JSON.stringify(layout));};await assertSheet();
      const theme=await page.locator('.crew-route-map').evaluate(el=>{const probe=document.createElement('div');probe.className='leaflet-container';const tile=document.createElement('div');tile.className='leaflet-tile-pane';probe.appendChild(tile);el.appendChild(probe);const style={background:getComputedStyle(probe).backgroundColor,filter:getComputedStyle(tile).filter};probe.remove();return style});
      assert.equal(theme.background,'rgb(24, 26, 28)');assert.ok(theme.filter.includes('invert(1)'), 'Tema escuro não aplicado aos tiles');
      const discovery=page.getByRole('button',{name:'Adicionar empresa encontrada',exact:true});assert.equal(await discovery.count(),0);
@@ -173,14 +175,14 @@ try{
      await page.getByRole('button',{name:'Mais opções',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'actions');
      assert.equal(await sheet.getAttribute('data-motion-panel'),'enabled');
      await sheet.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
-     const expanded=await sheet.boundingBox();assert.ok(expanded&&compact&&expanded.height>=compact.height,'Painel expandido não pode diminuir');
+     const expanded=await sheet.boundingBox();assert.ok(expanded&&compact&&expanded.height>=compact.height,'Painel expandido não pode diminuir');await assertSheet();
      await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await sheet.locator('.motion-field-reveal').evaluate(el=>getComputedStyle(el).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
      await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
      await page.getByRole('button',{name:'Liberar o mapa',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();await page.getByRole('button',{name:'Mais opções',exact:true}).click();
      await page.getByRole('button',{name:'Ver percurso completo',exact:true}).click();await page.waitForFunction(()=>window.__mapCalls.at(-1)?.type==='fit');assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Voltar à navegação',exact:true}).click();await page.waitForFunction(()=>{const x=window.__mapCalls.at(-1);return x?.type==='view'&&x.zoom>=15&&Math.abs(x.c[0]+23.55)<.01});
-     await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});
+     await arrival.click();const confirm=page.getByRole('dialog',{name:'Você chegou à empresa?'});await confirm.waitFor({state:'visible'});assert.equal(await confirm.evaluate(el=>el.classList.contains('motion-morph-surface')),true);
      const sim=confirm.getByRole('button',{name:'Simular chegada (QA)',exact:true});
      assert.equal(await sim.count(),0);const slider=confirm.getByRole('button',{name:'SIM, CHEGUEI'});await slider.waitFor({state:'visible'});await confirm.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));const sliderBox=await slider.boundingBox();assert.ok(sliderBox);await page.mouse.move(sliderBox.x+25,sliderBox.y+sliderBox.height/2);await page.mouse.down();await page.mouse.move(sliderBox.x+sliderBox.width*.35,sliderBox.y+sliderBox.height/2,{steps:5});await page.mouse.up();assert.equal(arrivalAttempts,0);await slider.click();
      await confirm.getByRole('alert').filter({hasText:'Registro não confirmado: Falha sintética de chegada'}).waitFor({state:'visible',timeout:15000});assert.equal(arrivalAttempts,1);
