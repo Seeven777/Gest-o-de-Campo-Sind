@@ -9,3 +9,5 @@ test('painel de campo possui fluxo vertical isolado e transição medida',()=>{c
 test('expansão de superfície nasce da geometria do controle real',()=>{const hook=read('components/use-surface-morph.ts');assert.ok(hook.includes('getBoundingClientRect()'));assert.ok(hook.includes('el.animate('));assert.ok(hook.includes('prefers-reduced-motion'));assert.ok(read('components/portal.tsx').includes('captureMore(event.currentTarget)'));assert.ok(read('app/campo/[id]/page.tsx').includes('captureArrival(event.currentTarget)'));});
 
 test('referências das superfícies são locais e não são retornadas por objetos de hooks',()=>{const hook=read('components/use-surface-morph.ts');assert.ok(hook.includes('return capture;'));assert.ok(read('components/portal.tsx').includes('ref={moreSurface}'));assert.ok(read('app/campo/[id]/page.tsx').includes('ref={arrivalSurface}'));});
+
+test('expansão não modifica atributos dos elementos recebidos pelo hook',()=>{const hook=read('components/use-surface-morph.ts');assert.ok(!hook.includes('.dataset'));assert.ok(hook.includes('child.animate('));assert.ok(hook.includes('motion.cancel()'));assert.ok(hook.includes('animation.cancel()'));});
