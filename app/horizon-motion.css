@@ -95,7 +95,7 @@
 .mobility-home .mobility-dock{border-radius:29px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(540px,calc(100% - 22px));box-shadow:0 12px 34px #25201b22}
 .mobility-dock span{transition:scale 180ms var(--hm-spring),background 180ms}
 .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet{max-height:var(--hm-sheet-ceiling,min(68dvh,640px))!important;box-sizing:border-box;translate:0 var(--hm-drag,0px);transition:translate 260ms var(--hm-spring);box-shadow:0 13px 44px #0004,0 1px 0 #fff inset!important}
-.crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,36dvh)!important}
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,36dvh)!important}
 .crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet[data-dragging=true]{transition:none}
 .crew-root.crew-journey.crew-navigation-mode .crew-sheet-handle-grip{transition:width 210ms var(--hm-spring),background 180ms}
 .crew-root.crew-journey.crew-navigation-mode [data-dragging=true] .crew-sheet-handle-grip{width:52px;background:#f26b1d}
@@ -117,8 +117,8 @@
 .crew-root .motion-success-check{animation:hm-check 450ms 170ms ease-out both}
 .motion-success-kicker{font-size:10px;color:#247a4e;font-weight:800;letter-spacing:.15em}
 .crew-root .motion-processing-symbol{width:88px;height:88px;box-shadow:0 0 0 8px #f26b1d0d}
-@media(max-width:999px) and (max-height:500px) and (orientation:landscape){
- .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet,.crew-root.crew-journey.crew-navigation-mode .crew-mapfirst-sheet.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
+@media(max-height:460px){
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet,.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-mapfirst-sheet.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
 }
 @media(prefers-reduced-motion:reduce){
  .motion-workspace>.motion-page-heading,.motion-workspace>.studio-page-banner,.motion-workspace>.workspace-tabs,.motion-sidebar-tip,.app-shell:not(.journey-shell) .side-link.active::before,.mobility-home .mobility-intro,.mobility-home .mobility-route-controls,.mobility-home .mobility-map-card,.motion-success-emblem::before,.motion-success-emblem::after{animation:none!important}
