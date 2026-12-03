@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import type {CSSProperties} from 'react';
+import {useLayoutEffect,useRef,type CSSProperties} from 'react';
 import {Building2,Camera,CheckCheck,House,MoreHorizontal,Route,Wallet,Users,type LucideIcon} from 'lucide-react';
 export type DockRole='admin'|'supervisor'|'agent'|'cadastro'|'rh';
 type NavItem={href:string;label:string;icon:LucideIcon;featured?:boolean;aliases?:string[]};
@@ -36,12 +36,15 @@ function current(path:string,item:NavItem){
  const paths=[item.href,...(item.aliases||[])];
  return paths.some(h=>path===h||path.startsWith(h+'/'));
 }
-export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pathname:string;onMore:()=>void;moreOpen?:boolean}){
+const previousSelection:Partial<Record<DockRole,number>>={};
+export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pathname:string;onMore:(event:React.MouseEvent<HTMLButtonElement>)=>void;moreOpen?:boolean}){
  const count=sections[role].length+1,selected=moreOpen?count-1:sections[role].findIndex(item=>current(pathname,item));
+ const track=useRef<HTMLDivElement>(null),indicator=useRef<HTMLSpanElement>(null);
+ useLayoutEffect(()=>{const last=previousSelection[role];previousSelection[role]=selected;if(last===undefined||last<0||selected<0||last===selected||!track.current||!indicator.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const el=indicator.current,delta=(last-selected)*(track.current.clientWidth+3)/count;const a=el.animate([{transform:`translateX(${delta}px) scaleX(.83)`},{transform:'translateX(0) scaleX(1.04)',offset:.78},{transform:'translateX(0) scaleX(1)'}],{duration:390,easing:'cubic-bezier(.19,.85,.3,1)'});return()=>a.cancel()},[role,selected,count]);
  const motionStyle={'--motion-dock-width':`calc((100% - ${(count-1)*3}px) / ${count})`,'--motion-dock-left':`calc(${Math.max(0,selected)/count*100}% + ${Math.max(0,selected)*3/count}px)`} as CSSProperties;
  return <nav className="role-dock" aria-label="Áreas principais">
-  <div className={"role-dock-track role-dock-count-"+count} style={motionStyle} data-motion-dock={selected>=0?"active":"idle"}>
-   <span className="motion-dock-indicator" aria-hidden="true"/>
+  <div ref={track} className={"role-dock-track role-dock-count-"+count} style={motionStyle} data-motion-dock={selected>=0?"active":"idle"}>
+   <span ref={indicator} className="motion-dock-indicator" aria-hidden="true"/>
    {sections[role].map(item=>{
     const active=current(pathname,item),Icon=item.icon;
     return <Link href={item.href} key={item.href} title={item.label} aria-current={active?'page':undefined}

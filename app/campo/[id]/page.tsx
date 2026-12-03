@@ -12,6 +12,8 @@ import {FieldCompanyDialog} from '@/components/field-company-dialog';
 import {FieldNavigationMap,type ActiveLeg,type CurrentPosition,type FieldPlan} from '@/components/field-navigation-map';
 import {ArrowLeft,ArrowRight,Camera,CheckCircle2,LocateFixed,MapPin,Navigation,Route as RouteIcon,X,ExternalLink,RotateCcw,CornerUpLeft,CornerUpRight,MoveUp} from 'lucide-react';
 import {CrewTravelPanel} from '@/components/crew-travel-panel';
+import {MotionConfirm} from '@/components/motion-confirm';
+import {useSurfaceMorph} from '@/components/use-surface-morph';
 import {roadMapPoints} from '@/lib/field-map-direction';
 import {roadProgress} from '@/lib/road-progress';
 import {isRecentNavigationHandoff} from '@/lib/field-navigation-handoff';
@@ -20,6 +22,7 @@ import '../jornada.css';
 import '../equipe.css';
 import '../equipe-motion.css';
 import '../equipe-finish.css';
+import '../sheet-v3.css';
 
 type Stop={
  id:string;position_order:number;legal_name:string;trade_name:string|null;street:string|null;street_number:string|null;
@@ -202,6 +205,8 @@ function CampoGuiadoSession({id}:{id:string}){
  const [started,setStarted]=useState(false),[position,setPosition]=useState<CurrentPosition|null>(null),[follow,setFollow]=useState(true),[gpsRestart,setGpsRestart]=useState(0),[gpsIssue,setGpsIssue]=useState(false),[signalTick,setSignalTick]=useState(0),[lastGpsAt,setLastGpsAt]=useState(0);
  const [busy,setBusy]=useState(false),[photoBusy,setPhotoBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[progress,setProgress]=useState(''),[retryCount,setRetryCount]=useState(0);
  const [arrivalDialog,setArrivalDialog]=useState(false),[recenterToken,setRecenterToken]=useState(0),[sentScreen,setSentScreen]=useState(false),[sentName,setSentName]=useState('');
+ const arrivalSurface=useRef<HTMLElement>(null);
+ const captureArrival=useSurfaceMorph(arrivalDialog,arrivalSurface);
  const [reportOpen,setReportOpen]=useState(false),[breakOpen,setBreakOpen]=useState(false),[breakReason,setBreakReason]=useState('meal'),[breakNotes,setBreakNotes]=useState(''),[breakBusy,setBreakBusy]=useState(false),[breakError,setBreakError]=useState(''),[breakExpenseHint,setBreakExpenseHint]=useState(false);
  const [breakRequest,setBreakRequest]=useState<{id:string;status:string;reason_label:string;note:string|null;created_at:string;expense_hint:boolean}|null>(null);
  const [recentBreaks,setRecentBreaks]=useState<{id:string;reason_label:string;created_at:string}[]>([]);
@@ -612,7 +617,7 @@ function CampoGuiadoSession({id}:{id:string}){
       {error&&<button className="crew-subtle" onClick={()=>setRetryCount(v=>v+1)}>Tentar novamente</button>}
      </div>}
      {sentScreen&&<div className="crew-center-message crew-success-card motion-confirmed" role="status">
-      <span className="crew-success-emblem motion-success-emblem" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="24" cy="24" r="21" stroke="currentColor" strokeWidth="2" opacity=".3"/><path className="motion-success-check" d="M13 24l8 8 15-16" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></span><strong>VISITA ENVIADA!</strong>
+      <span className="crew-success-emblem motion-success-emblem" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="24" cy="24" r="21" stroke="currentColor" strokeWidth="2" opacity=".3"/><path className="motion-success-check" d="M13 24l8 8 15-16" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg></span><strong>VISITA ENVIADA!</strong><span className="motion-success-kicker" aria-hidden="true">REGISTRO CONFIRMADO</span>
       <p>{sentName} registrada. Você pode seguir; a análise será realizada pela supervisão.</p>
      </div>}
      {!sentScreen&&stage==='done'&&<div className="crew-center-message" role="status">
@@ -632,7 +637,7 @@ function CampoGuiadoSession({id}:{id:string}){
       driving={driving} busy={busy} gpsUnavailable={gpsNeedsRecovery||gpsLowAccuracy}
       gpsMessage={gpsAccuracyText} routingMessage={legError} navigationError={!legBusy&&(!target||!!legError||(!leg&&routeOriginReady))} error={error}
       roadVisible={roadMapPoints(leg?.geometry?.coordinates).length>=2} approximateOrigin={!routeGpsReady} routingBusy={legBusy} onRetryRoute={target&&routeOriginReady&&!legError.includes('não configurado neste ambiente')?()=>setRerouteToken(n=>n+1):undefined} onFitRoute={()=>{setFollow(false);setFitToken(n=>n+1)}} following={follow} onFollowRoute={()=>{setFollow(true);setRecenterToken(n=>n+1)}}
-      onArrive={()=>{setError('');setArrivalDialog(true)}}
+      onArrive={event=>{captureArrival(event.currentTarget);setError('');setArrivalDialog(true)}}
       onGpsFix={()=>void (gpsNeedsRecovery?begin(true):improveGps())}
       onReport={()=>setReportOpen(true)} onBreak={()=>void openBreak()} onAddCompany={()=>{if(!driving&&!busy)setCompanyOpen(true)}}
       onBlockedWaze={()=>setError('Abra o Waze somente com o veículo parado.')}
@@ -729,7 +734,7 @@ function CampoGuiadoSession({id}:{id:string}){
      <p>Aguarde a confirmação da central; não feche a tela.</p></div>
    </div>}
    {arrivalDialog&&<div className="crew-dialog-backdrop crew-animated-backdrop">
-    <section className="crew-dialog" role="dialog" aria-modal="true" aria-labelledby="crew-arrive-title">
+    <section ref={arrivalSurface} className="crew-dialog motion-morph-surface" role="dialog" aria-modal="true" aria-labelledby="crew-arrive-title">
      <button type="button" className="crew-dialog-x" onClick={()=>setArrivalDialog(false)} aria-label="Fechar"><X size={22}/></button>
      <MapPin size={32} color="#fe7900"/>
      <h2 id="crew-arrive-title">Você chegou à empresa?</h2>
@@ -737,7 +742,7 @@ function CampoGuiadoSession({id}:{id:string}){
      {error&&<p className="crew-inline-error" role="alert">{error}</p>}
      {gpsLowAccuracy&&<p className="crew-inline-info">O GPS está impreciso. Ative a localização precisa do aparelho e tente em local aberto, com o veículo parado. Precisamos de uma medição recente com margem de até 500 m.</p>}
      {distance!==null&&distance>500&&<p className="crew-inline-error">O GPS indica {fmtDistance(distance)} em linha reta até a coordenada cadastrada. Confirme o endereço antes de continuar.</p>}
-     <button type="button" className="crew-primary motion-confirm-action" aria-busy={busy} disabled={busy||driving} onClick={()=>void arrive()}>SIM, CHEGUEI <CheckCircle2 size={19}/></button>
+     <MotionConfirm disabled={busy||driving} busy={busy} onConfirm={()=>void arrive()}/>
      <button type="button" className="crew-subtle" onClick={()=>setArrivalDialog(false)}>VOLTAR AO MAPA</button>
     </section>
    </div>}

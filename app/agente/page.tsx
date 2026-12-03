@@ -6,6 +6,7 @@ import {clearBrowserVisitDrafts} from '@/lib/visit-draft';
 import Link from 'next/link';
 import {ArrowRight,CalendarDays,Camera,CheckCircle2,MapPin,RefreshCw,Route as RouteIcon,LogOut,Wallet,X,House,Settings,Navigation,Building2} from 'lucide-react';
 import {Portal} from '@/components/portal';
+import {useSurfaceMorph} from '@/components/use-surface-morph';
 import {ConnectionNotice} from '@/components/connection-notice';
 import {hasCoordinates} from '@/lib/horizon-field';
 import {FieldNavigationMap,type FieldPlan} from '@/components/field-navigation-map';
@@ -20,6 +21,8 @@ export default function Agent(){
  const router=useRouter();
  const [routes,setRoutes]=useState<AssignedRoute[]>([]),[loading,setLoading]=useState(true);
  const [error,setError]=useState(''),[showRoutes,setShowRoutes]=useState(false),[retry,setRetry]=useState(0);
+ const routesSurface=useRef<HTMLElement>(null);
+ const captureRoutes=useSurfaceMorph(showRoutes,routesSurface);
  const [justCompleted,setJustCompleted]=useState(false);
  const fetchedAt=useRef(0),logoutFlight=useRef(false);
  const [logoutError,setLogoutError]=useState(''),[leaving,setLeaving]=useState(false),[previewError,setPreviewError]=useState('');
@@ -103,13 +106,13 @@ export default function Agent(){
      <div className="mobility-route-controls"><Link className="mobility-cta" href={'/campo/'+next.id}><span><strong>{next.status==='in_progress'?'Continuar jornada':missingCount?'Conferir percurso':'Abrir jornada'}</strong><small>{nextStop?.trade_name||nextStop?.legal_name||'Ver próxima parada'}</small></span><span className="mobility-cta-arrow"><ArrowRight size={24}/></span></Link>
      {Boolean(missingCount)&&<div className="horizon-home-warning" role="status"><MapPin size={18}/><span>{missingCount} {missingCount===1?'endereço precisa':'endereços precisam'} de confirmação. Confira antes de sair.</span></div>}<div className="mobility-stats"><div><Building2 size={22}/><strong>{next.stops}</strong><span>Empresas na rota</span></div><div><CheckCircle2 size={22}/><strong>{complete}</strong><span>Visitas concluídas</span></div></div>
      <div className="mobility-progress"><div><strong>{remaining} {remaining===1?'parada restante':'paradas restantes'}</strong><span>{next.stops?Math.round(complete/next.stops*100):0}%</span></div><progress max={Math.max(1,next.stops)} value={complete} aria-label="Progresso da rota"/></div>
-     {active.length>1&&<button className="mobility-all-routes" type="button" onClick={()=>setShowRoutes(true)}><RouteIcon size={19}/> Ver minhas {active.length} rotas <ArrowRight size={18}/></button>}
+     {active.length>1&&<button className="mobility-all-routes" type="button" onClick={event=>{captureRoutes(event.currentTarget);setShowRoutes(true)}}><RouteIcon size={19}/> Ver minhas {active.length} rotas <ArrowRight size={18}/></button>}
      </div>
     </div>:!error?<div className="mobility-empty" role="status"><CheckCircle2 size={32}/><h2>{justCompleted?'Jornada concluída.':'Sem rota disponível.'}</h2><p>{justCompleted?'Seus registros foram enviados à central.':'Quando a central liberar uma rota, ela aparecerá aqui.'}</p><button type="button" onClick={()=>{setLoading(true);setRetry(v=>v+1)}}>Atualizar agenda <RefreshCw size={17}/></button></div>:null}
     <div className="mobility-tools"><h2>Seu espaço de trabalho</h2><div><Link href="/visitas"><span><Camera size={21}/></span><div><strong>Minhas visitas</strong><small>Histórico e registros</small></div><ArrowRight size={18}/></Link><Link href="/reembolsos"><span><Wallet size={21}/></span><div><strong>Despesas</strong><small>Reembolsos e comprovantes</small></div><ArrowRight size={18}/></Link></div></div>
     <nav className="mobility-dock" aria-label="Navegação do agente"><Link href="/agente" aria-current="page"><span><House size={22}/></span>Início</Link><Link href="/rotas"><span><RouteIcon size={22}/></span>Rotas</Link><Link href="/visitas"><span><Camera size={22}/></span>Visitas</Link><Link href="/reembolsos"><span><Wallet size={22}/></span>Despesas</Link><button type="button" disabled={leaving} onClick={()=>void logout()}><span><LogOut size={22}/></span>Sair</button></nav>
    </div>
-   {showRoutes&&<div className="crew-dialog-backdrop crew-animated-backdrop"><section className="crew-dialog" role="dialog" aria-modal="true" aria-labelledby="crew-routes-title"><button type="button" className="crew-dialog-x" onClick={()=>setShowRoutes(false)} aria-label="Fechar"><X size={21}/></button><h2 id="crew-routes-title">Escolha uma rota</h2><div className="crew-route-options">{active.map(r=><Link key={r.id} href={'/campo/'+r.id} className="crew-route-option"><MapPin size={21}/><span><strong>{r.campaign_name}</strong><small>{formatDate(r.route_date)} · {r.stops} paradas · {r.status==='in_progress'?'Em andamento':'Disponível'}</small></span><ArrowRight size={18}/></Link>)}</div></section></div>}
+   {showRoutes&&<div className="crew-dialog-backdrop crew-animated-backdrop"><section ref={routesSurface} className="crew-dialog motion-morph-surface" role="dialog" aria-modal="true" aria-labelledby="crew-routes-title"><button type="button" className="crew-dialog-x" onClick={()=>setShowRoutes(false)} aria-label="Fechar"><X size={21}/></button><h2 id="crew-routes-title">Escolha uma rota</h2><div className="crew-route-options">{active.map(r=><Link key={r.id} href={'/campo/'+r.id} className="crew-route-option"><MapPin size={21}/><span><strong>{r.campaign_name}</strong><small>{formatDate(r.route_date)} · {r.stops} paradas · {r.status==='in_progress'?'Em andamento':'Disponível'}</small></span><ArrowRight size={18}/></Link>)}</div></section></div>}
   </section>
  </Portal>;
 }

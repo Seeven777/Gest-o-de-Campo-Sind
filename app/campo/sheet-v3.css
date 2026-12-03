@@ -1,0 +1,43 @@
+/* Field sheet v3. Scoped to the route and to the dedicated panel; explicitly
+   reset legacy grids that otherwise distribute controls into implicit columns. */
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3{
+ display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;align-content:normal!important;justify-content:flex-start!important;grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row!important;
+ position:absolute!important;inset:auto 14px calc(14px + env(safe-area-inset-bottom,0px)) auto!important;
+ width:min(410px,calc(100% - 28px))!important;min-width:0!important;max-width:calc(100% - 28px)!important;box-sizing:border-box!important;
+ height:auto;max-height:var(--hm-sheet-ceiling,min(68dvh,640px))!important;
+ overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:thin;
+ background:#fdfbf8!important;border-radius:25px!important;padding:10px 14px 14px!important;gap:9px!important;
+}
+.crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,36dvh)!important}
+.horizon-sheet-v3>*{flex:0 0 auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+.crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-handle{width:100%!important;min-height:36px;align-self:stretch;justify-content:center;white-space:normal}
+.crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-heading{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(76px,auto)!important;gap:10px;align-items:center;width:100%!important}
+.horizon-sheet-v3 .crew-sheet-company{min-width:0!important}
+.crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-distance{min-width:0!important;max-width:112px!important;text-align:right}
+.crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-distance strong{font-size:clamp(19px,5.5vw,24px)!important;white-space:normal!important;overflow-wrap:anywhere}
+.crew-root.crew-journey.crew-navigation-mode .horizon-sheet-v3 .crew-sheet-distance span{white-space:normal!important;overflow-wrap:anywhere}
+.horizon-sheet-v3 .crew-sheet-actions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(70px,auto)!important;width:100%;min-width:0}
+.horizon-sheet-v3 .crew-sheet-actions:has(>:only-child){grid-template-columns:minmax(0,1fr)!important}
+.horizon-sheet-v3 .crew-sheet-actions>*{min-width:0!important;max-width:100%!important;overflow-wrap:anywhere;box-sizing:border-box}
+.horizon-sheet-v3 .crew-mapfirst-details{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-width:0!important;width:100%;gap:10px}
+.horizon-sheet-v3 .crew-mapfirst-details>*{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+.horizon-sheet-v3 .crew-mapfirst-details .crew-waze-link{white-space:normal!important;overflow-wrap:anywhere}
+.horizon-sheet-v3 .crew-mapfirst-tools{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.horizon-sheet-v3 .crew-mapfirst-tools>*{min-width:0!important;max-width:100%!important}
+.horizon-sheet-v3 .motion-more-field{display:flex;justify-content:center;align-items:center;width:100%;min-height:48px!important;border:1px solid #e9e0d6!important;background:#f4eee8;border-radius:15px;color:#503e2e;transition:background 220ms,border-radius 300ms}
+.horizon-sheet-v3 .motion-more-field[aria-expanded=true]{background:#ffebda;border-radius:15px 15px 7px 7px}
+.horizon-sheet-v3 .motion-more-field[aria-expanded=true] svg:first-child{transform:rotate(90deg)}
+.horizon-sheet-v3 .motion-more-field svg{flex:none;transition:transform 350ms cubic-bezier(.18,.86,.24,1.12)}
+.horizon-sheet-v3 .motion-stop-progress{width:100%;flex:0 0 4px!important}
+@media(max-width:759px) and (orientation:portrait){
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3{inset:auto 8px calc(8px + env(safe-area-inset-bottom,0px)) 8px!important;width:calc(100% - 16px)!important;max-width:calc(100% - 16px)!important;padding:7px 11px 11px!important;gap:7px!important}
+}
+@media(max-width:370px){
+ .horizon-sheet-v3 .crew-mapfirst-tools{grid-template-columns:minmax(0,1fr)}
+ .horizon-sheet-v3 .crew-sheet-heading{gap:6px!important}
+}
+@media(max-height:460px) and (orientation:landscape){
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3{inset:auto 7px 7px auto!important;width:min(345px,calc(50% - 14px))!important;max-width:calc(50% - 14px)!important;max-height:var(--hm-sheet-ceiling,86dvh)!important}
+ .crew-root.crew-journey.crew-motion-ui.crew-navigation-mode .crew-bottom-sheet.crew-mapfirst-sheet.horizon-sheet-v3.crew-sheet-compact{max-height:var(--hm-sheet-ceiling,86dvh)!important}
+}
+@media(prefers-reduced-motion:reduce){.horizon-sheet-v3 .motion-more-field,.horizon-sheet-v3 .motion-more-field svg{transition:none!important}}
