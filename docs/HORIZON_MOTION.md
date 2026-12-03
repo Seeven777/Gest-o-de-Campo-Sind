@@ -16,3 +16,6 @@ Navegação em abas e menus internos usa View Transitions API quando disponível
 
 ## Revisão 6 — Horizon Glass
 Material de vidro translúcido restrito ao dock, menus, diálogos e painel de campo parado, com reflexos, luz de borda e sombras em camadas. Movimento de superfície com acomodação elástica e entrada escalonada; seleção do dock com elevação do ícone; reflexo progressivo no controle de chegada. Não modifica a geometria do mapa, APIs, permissões ou registros. Durante deslocamento o painel permanece opaco e os efeitos são limitados. Fallback opaco em navegadores sem backdrop-filter e quando o usuário solicita transparência reduzida/alto contraste. Testes verificam blur computado, reflexos e manutenção da estrutura, preservando gravações do navegador. Desempenho e qualidade em dispositivos reais ainda dependem de homologação.
+
+### Correção da CI #309/#310
+Ambas falharam na verificação de desfoque computado do menu no dashboard mobile/tablet; as demais etapas de compilação passaram. Separamos as consultas de suporte padrão e prefixada, damos precedência explícita ao material óptico e ao fallback de acessibilidade. Teste mantém a exigência de blur/transparência, registra valores computados em caso de falha e verifica também contraste elevado. Nova CI necessária.

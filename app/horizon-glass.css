@@ -33,11 +33,19 @@
  box-shadow:var(--hg-shadow)!important;border-radius:28px!important
 }
 :is(.horizon-search-dialog,.company-identity-dialog)::backdrop{background:#20191166}
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
- .app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface{background-color:rgba(250,247,243,.86)!important;backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
- .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock{background-color:rgba(250,247,243,.76)!important;backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%)}
- .app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:rgba(252,249,245,.90)!important;backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%)}
- .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+@supports (backdrop-filter:blur(1px)) {
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface{background-color:rgba(250,247,243,.86)!important;-webkit-backdrop-filter:blur(22px) saturate(145%)!important;backdrop-filter:blur(22px) saturate(145%)!important}
+ .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock{background-color:rgba(250,247,243,.76)!important;-webkit-backdrop-filter:blur(20px) saturate(150%)!important;backdrop-filter:blur(20px) saturate(150%)!important}
+ .app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:rgba(252,249,245,.90)!important;-webkit-backdrop-filter:blur(16px) saturate(135%)!important;backdrop-filter:blur(16px) saturate(135%)!important}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{-webkit-backdrop-filter:blur(5px)!important;backdrop-filter:blur(5px)!important}
+}
+@supports not (backdrop-filter:blur(1px)) {
+ @supports (-webkit-backdrop-filter:blur(1px)) {
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface{background-color:rgba(250,247,243,.86)!important;-webkit-backdrop-filter:blur(22px) saturate(145%)!important;backdrop-filter:blur(22px) saturate(145%)!important}
+ .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock{background-color:rgba(250,247,243,.76)!important;-webkit-backdrop-filter:blur(20px) saturate(150%)!important;backdrop-filter:blur(20px) saturate(150%)!important}
+ .app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:rgba(252,249,245,.90)!important;-webkit-backdrop-filter:blur(16px) saturate(135%)!important;backdrop-filter:blur(16px) saturate(135%)!important}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{-webkit-backdrop-filter:blur(5px)!important;backdrop-filter:blur(5px)!important}
+}
 }
 .crew-root .motion-slide-confirm{background:linear-gradient(150deg,#4b443c,#24211f 65%)!important;border:1px solid #4f4940!important;box-shadow:inset 0 1px 2px #ffffff30,0 8px 22px #261b1728!important}
 .crew-root .motion-slide-fill{background:linear-gradient(90deg,#e96312,#ffb56d)!important;box-shadow:0 0 24px #ff9c4d6b}
@@ -61,8 +69,8 @@ html.horizon-native-transition::view-transition-new(horizon-workspace){animation
  .app-shell:not(.journey-shell) .dock-more-root .dock-more-link:hover,.app-shell:not(.journey-shell) .dock-more-root .dock-more-link:active,.mobility-home .mobility-cta:active{scale:1}
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
- .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock,.app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface,.app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:#fff!important;backdrop-filter:none;-webkit-backdrop-filter:none}
- .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+ .app-shell:not(.journey-shell) .role-dock.glass-dock,.mobility-home .mobility-dock,.app-shell:not(.journey-shell) .dock-more-root .dock-more-sheet.motion-morph-surface,.app-shell:not(.journey-shell) :is(.horizon-search-dialog,.company-identity-dialog)[open],.crew-root:not(.crew-is-moving) .crew-dialog{background-color:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ .app-shell:not(.journey-shell) .dock-more-root .dock-more-backdrop,.crew-root:not(.crew-is-moving) .crew-dialog-backdrop,:is(.horizon-search-dialog,.company-identity-dialog)::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
 
 /* A single travelling reflection on selection; no perpetual decorative motion. */
