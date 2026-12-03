@@ -1,10 +1,10 @@
 'use client';
-import {useLayoutEffect,useRef} from 'react';
+import {useCallback,useLayoutEffect,useRef,type RefObject} from 'react';
 /** Morph a real control into the destination surface. Layout stays stable;
  * the animation is purely presentational, with no synthetic navigation. */
-export function useSurfaceMorph(open:boolean){
- const surface=useRef<HTMLElement>(null),origin=useRef<DOMRect|null>(null);
- const capture=(element:HTMLElement)=>{origin.current=element.getBoundingClientRect()};
+export function useSurfaceMorph(open:boolean,surface:RefObject<HTMLElement|null>){
+ const origin=useRef<DOMRect|null>(null);
+ const capture=useCallback((element:HTMLElement)=>{origin.current=element.getBoundingClientRect()},[]);
  useLayoutEffect(()=>{
   if(!open)return;
   const el=surface.current,from=origin.current;origin.current=null;
@@ -17,6 +17,6 @@ export function useSurfaceMorph(open:boolean){
   const clear=()=>{delete el.dataset.morphing};
   motion.onfinish=clear;motion.oncancel=clear;
   return()=>{motion.cancel();clear()};
- },[open]);
- return {surface,capture};
+ },[open,surface]);
+ return capture;
 }

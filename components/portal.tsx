@@ -16,7 +16,8 @@ type User={id:string;name:string;email:string;role:'admin'|'supervisor'|'agent'|
 export function Portal({title,subtitle,children,action,immersive=false}:{title:string;subtitle?:string;children:React.ReactNode;action?:React.ReactNode;immersive?:boolean}){
  const [user,setUser]=useState<User|null>(null),[loading,setLoading]=useState(true),[sessionError,setSessionError]=useState(false),[retry,setRetry]=useState(0),[drawer,setDrawer]=useState(false),[collapsed,setCollapsed]=useState(false),[moreOpen,setMoreOpen]=useState(false);
  const router=useRouter(),pathname=usePathname();
- const moreMorph=useSurfaceMorph(moreOpen&&!immersive);
+ const moreSurface=useRef<HTMLElement>(null);
+ const captureMore=useSurfaceMorph(moreOpen&&!immersive,moreSurface);
  const [tip,setTip]=useState<{label:string;top:number;left:number}|null>(null);
  const showTip=(el:HTMLElement,label:string)=>{if(!collapsed)return;const rect=el.getBoundingClientRect();setTip({label,top:rect.top+rect.height/2,left:rect.right+12})};
  useEffect(()=>{setTip(null)},[pathname,collapsed]);
@@ -68,7 +69,7 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
   {drawer&&<button aria-label="Fechar menu" className="scrim" onClick={()=>setDrawer(false)}/>}
   {moreOpen&&<div className="dock-more-root" id="role-dock-more-panel" onKeyDown={e=>{if(e.key==='Escape')setMoreOpen(false)}}>
    <button type="button" className="dock-more-backdrop" onClick={()=>setMoreOpen(false)} aria-label="Fechar o menu de funções"/>
-   <section ref={moreMorph.surface} className="dock-more-sheet motion-dock-sheet motion-morph-surface" role="dialog" aria-modal="true" aria-labelledby="dock-more-heading">
+   <section ref={moreSurface} className="dock-more-sheet motion-dock-sheet motion-morph-surface" role="dialog" aria-modal="true" aria-labelledby="dock-more-heading">
     <div className="dock-more-handle" aria-hidden="true"/>
     <div className="dock-more-heading">
      <div><span>ENCONTRE O QUE PRECISA</span><h2 id="dock-more-heading">Áreas de trabalho</h2></div>
@@ -97,6 +98,6 @@ export function Portal({title,subtitle,children,action,immersive=false}:{title:s
   </div>}
   <div className="workspace"><header className="topbar"><div className="topbar-left"><button aria-label="Abrir menu" aria-expanded={drawer} aria-controls="workspace-sidebar" className="icon-btn menu-mobile" onClick={()=>setDrawer(true)}><Menu size={21}/></button><button aria-label={collapsed?"Expandir menu":"Recolher menu"} aria-expanded={!collapsed} aria-controls="workspace-sidebar" className="icon-btn menu-desktop" onClick={()=>setCollapsed(x=>!x)}><PanelLeftClose size={20}/></button><span className="breadcrumbs">SindPetshop-SP <ChevronRight size={14}/> <b>{title}</b></span></div><div className="topbar-right">{!immersive&&<WorkspaceSearch items={items} pathname={pathname}/>}<span className="env-pill"><span/> Operação interna</span><div className="avatar small">{user.name.charAt(0).toUpperCase()}</div></div></header>
   <main className={"page-wrap"+(immersive?"":" motion-workspace")}>{logoutError&&<p className="error" role="alert">{logoutError}</p>}{!immersive&&<ConnectionNotice/>}<div className="page-heading motion-page-heading"><div><h1>{title}</h1><p>{subtitle||'Sua operação territorial, de ponta a ponta.'}</p></div>{action&&<div className="heading-action">{action}</div>}</div>{!immersive&&sectionItems.length>1&&<nav className="workspace-tabs" aria-label={'Funções de '+(activeGroup?.[1]||'trabalho')}><span className="workspace-tabs-label">{activeGroup?.[1]}</span><div className="workspace-tabs-items">{sectionItems.map(item=>{const Icon=item.icon;const selected=pathname===item.href||pathname.startsWith(item.href+'/');return <Link href={item.href} key={item.href} aria-current={selected?'page':undefined} className={'workspace-tab'+(selected?' active':'')}><Icon size={17} aria-hidden="true"/>{item.label}</Link>})}</div></nav>}{children}<footer className="page-footer"><span>SindPetshop-SP · Gestão territorial</span><span>Protegendo quem cuida <ArrowUpRight size={13}/></span></footer></main></div>
- {!immersive&&<RoleDock role={user.role} pathname={pathname} moreOpen={moreOpen} onMore={event=>{moreMorph.capture(event.currentTarget);setDrawer(false);setMoreOpen(x=>!x)}}/>}
+ {!immersive&&<RoleDock role={user.role} pathname={pathname} moreOpen={moreOpen} onMore={event=>{captureMore(event.currentTarget);setDrawer(false);setMoreOpen(x=>!x)}}/>}
 </div>
 }
