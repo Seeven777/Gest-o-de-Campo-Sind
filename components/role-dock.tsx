@@ -47,7 +47,7 @@ export function RoleDock({role,pathname,onMore,moreOpen=false}:{role:DockRole;pa
  const motionStyle={'--motion-dock-width':`calc((100% - ${(count-1)*3}px) / ${count})`,'--motion-dock-left':`calc(${Math.max(0,selected)/count*100}% + ${Math.max(0,selected)*3/count}px)`} as CSSProperties;
  return <nav className="role-dock glass-dock" aria-label="Áreas principais">
   <div ref={track} className={"role-dock-track role-dock-count-"+count} style={motionStyle} data-motion-dock={selected>=0?"active":"idle"}>
-   <span ref={indicator} className="motion-dock-indicator" aria-hidden="true"/>
+   <span ref={indicator} className="motion-dock-indicator" aria-hidden="true"><span key={selected} className="glass-dock-reflection"/></span>
    {sections[role].map(item=>{
     const active=current(pathname,item),Icon=item.icon;
     return <Link href={item.href} key={item.href} onNavigate={event=>navigateWithMotion(event,item.href,router.push)} title={item.label} aria-current={active?'page':undefined}

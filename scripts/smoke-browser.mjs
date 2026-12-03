@@ -141,7 +141,7 @@ try{
      await menu.waitFor({state:'visible'});
      const opening=await menu.evaluate(el=>{const a=el.getAnimations().find(a=>a.effect?.getTiming().duration===540);const frames=a?.effect?.getKeyframes?.()||[];return {active:!!a,from:frames[0]?.scale,to:frames.at(-1)?.scale}});assert.ok(opening.active&&opening.from!==opening.to,'Menu não realizou expansão geométrica: '+JSON.stringify(opening));
      assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")&&el.classList.contains('motion-morph-surface')),true);assert.equal(await page.locator('.horizon-motion-progress').count(),1);
-     assert.equal(await page.locator(".motion-dock-indicator").getAttribute("aria-hidden"),"true");
+     assert.equal(await page.locator(".motion-dock-indicator").getAttribute("aria-hidden"),"true");assert.equal(await page.locator(".glass-dock-reflection").count(),1);
      const palette=await menu.evaluate(el=>{const style=getComputedStyle(el),dock=getComputedStyle(document.querySelector('.glass-dock'));return {background:style.backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color,blur:style.backdropFilter,dockBlur:dock.backdropFilter,reflection:style.backgroundImage,supported:CSS.supports('backdrop-filter','blur(1px)')};});
      assert.equal(palette.heading,'rgb(36, 33, 30)');assert.ok(palette.reflection.includes('gradient'));if(palette.supported){assert.ok(palette.blur.includes('blur('));assert.ok(palette.dockBlur.includes('blur('));assert.match(palette.background,/^rgba\(/);}
 
