@@ -138,11 +138,11 @@ try{
      await page.getByRole('button',{name:'Abrir todas as funções'}).click();
      const menu=page.getByRole('dialog',{name:'Áreas de trabalho'});
      await menu.waitFor({state:'visible'});
-     assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")&&el.classList.contains('motion-morph-surface')),true);
+     assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")&&el.classList.contains('motion-morph-surface')),true);assert.equal(await page.locator('.horizon-motion-progress').count(),1);
      assert.equal(await page.locator(".motion-dock-indicator").getAttribute("aria-hidden"),"true");
      const palette=await menu.evaluate(el=>({background:getComputedStyle(el).backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color}));
      assert.equal(palette.background,'rgb(255, 255, 255)');assert.equal(palette.heading,'rgb(36, 33, 30)');
-     await menu.getByRole('button',{name:'Fechar',exact:true}).click();await menu.waitFor({state:'hidden'});
+     await menu.getByRole('button',{name:'Fechar',exact:true}).click();const closing=page.locator('.dock-more-root[data-motion-closing=true]');await closing.waitFor({state:'attached',timeout:2000});assert.ok(await menu.evaluate(el=>getComputedStyle(el).animationName==='hm-deck-dismiss'));await menu.waitFor({state:'hidden'});
     }
     if(role==='admin'&&url==='/dashboard'){
      await page.getByRole('button',{name:'Buscar área de trabalho'}).click();

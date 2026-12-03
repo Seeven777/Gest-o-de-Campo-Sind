@@ -7,3 +7,6 @@ Altura do painel animada por medida real (Web Animations), arraste com resistên
 
 ## Revisão 3 — expansão contextual e layout isolado
 Painel de campo deixa de depender do grid implícito legado: pilha flex vertical, largura limitada, rolagem interna vertical e checagem da geometria de todos os filhos. Testes de navegador agora incluem 320 e 354 px na jornada, além dos tamanhos anteriores. Botão de chegada e Mais originam a expansão da superfície por geometria real (WAAPI), com fallback sem animação e sem alteração na autorização. Não promete reprodução literal dos vídeos. A homologação visual em aparelho continua necessária.
+
+## Revisão 4 — continuidade global
+Runtime persistente no layout raiz acompanha a troca real de pathname e o aparecimento das superfícies após autenticação/carregamento. Usa animações WAAPI para superar regras CSS legadas de animation:none, sem interceptar navegação ou aguardar efeitos para executar ações. Barra de navegação indeterminada somente durante mudança de tela; não representa percentual de operação. Menu Mais fecha com animação, fica inerte durante saída e devolve foco. Expansão da lista de rotas do agente a partir do botão real. Não anima o mapa de navegação, não gera confete nem efeitos contínuos. Redução de movimento preservada. Validação prática ainda necessária.

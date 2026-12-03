@@ -131,3 +131,26 @@
    view snapshots, changes to page routing, or fabricated confirmation states. */
 .motion-morph-surface{animation:none!important;transform-origin:50% 50%}
 /* The surface and its children are animated by WAAPI without DOM attribute mutations. */
+
+/* Motion system v4 — feedback across the workspace, not only individual modals. */
+.horizon-motion-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:3000;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 0%,#f26b1d 22%,#ffc07e 50%,#f26b1d 78%,transparent 100%);transform-origin:left center}
+@keyframes hm-deck-dismiss{from{opacity:1;scale:1;translate:0 0}to{opacity:0;scale:.86;translate:0 60px}}
+@keyframes hm-backdrop-dismiss{to{opacity:0}}
+.dock-more-root[data-motion-closing=true] .motion-dock-sheet{animation:hm-deck-dismiss 300ms cubic-bezier(.4,0,.7,.2) both!important}
+.dock-more-root[data-motion-closing=true] .dock-more-backdrop{animation:hm-backdrop-dismiss 290ms ease both}
+@media(min-width:1000px){
+ .app-shell:not(.journey-shell){transition:grid-template-columns 340ms cubic-bezier(.18,.84,.24,1)}
+ .app-shell:not(.journey-shell) .side{overflow:hidden}
+}
+.app-shell:not(.journey-shell) :is(button,.button,.side-link,.workspace-tab,.role-dock-item,.dock-more-link){transition:scale 180ms var(--hm-spring),background-color 160ms,border-color 160ms,box-shadow 180ms,color 160ms}
+.app-shell:not(.journey-shell) :is(button,.button,.side-link,.workspace-tab,.role-dock-item,.dock-more-link):not(:disabled):active{scale:.955}
+.mobility-home :is(.mobility-cta,.mobility-all-routes,.mobility-icon-button,.crew-route-option,.mobility-dock>a):active{scale:.955}
+.crew-root:not(.crew-is-moving) .navigator-answer{transition:background 220ms,border-color 220ms,scale 250ms var(--hm-spring),box-shadow 220ms}
+.crew-root:not(.crew-is-moving) .navigator-answer.chosen{box-shadow:0 0 0 2px #f26b1d25,0 4px 12px #f26b1d12}
+.crew-root:not(.crew-is-moving) .navigator-answer:active{scale:.975}
+.crew-root:not(.crew-is-moving) .crew-question-meter>span{animation:none!important;transition:width 440ms var(--hm-spring)}
+@media(prefers-reduced-motion:reduce){
+ .horizon-motion-progress{display:none}
+ .dock-more-root[data-motion-closing=true] .motion-dock-sheet,.dock-more-root[data-motion-closing=true] .dock-more-backdrop{animation:none!important}
+ .app-shell:not(.journey-shell),.app-shell:not(.journey-shell) :is(button,.button,.side-link,.workspace-tab,.role-dock-item,.dock-more-link),.crew-root:not(.crew-is-moving) .navigator-answer,.crew-root:not(.crew-is-moving) .crew-question-meter>span{transition:none!important}
+}
