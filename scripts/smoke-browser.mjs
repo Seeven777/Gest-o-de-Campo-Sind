@@ -154,7 +154,11 @@ try{
      await search.getByRole('link',{name:'Reembolsos'}).waitFor({state:'visible'});
      assert.equal(await search.getByRole('link').count(),1);
      await search.getByRole('button',{name:'Fechar busca'}).click();
-     if(size.name==='mobile'){await page.getByRole('navigation',{name:'Áreas principais'}).getByRole('link',{name:'Captação'}).click();await page.waitForURL('**/empresas');await page.locator('[data-horizon-screen="/empresas"]').waitFor({state:'visible',timeout:15000});await page.waitForFunction(()=>!document.documentElement.classList.contains('horizon-native-transition'),{},{timeout:5000});}
+     if(size.name==='mobile'){
+      const supported=await page.evaluate(()=>{if(typeof document.startViewTransition!=='function'||matchMedia('(prefers-reduced-motion: reduce)').matches)return false;const start=document.startViewTransition.bind(document);window.__horizonNativeMotion={started:0,ready:0};document.startViewTransition=(callback)=>{window.__horizonNativeMotion.started++;const transition=start(callback);void transition.ready.then(()=>{window.__horizonNativeMotion.ready++}).catch(()=>{});return transition};return true});
+      await page.getByRole('navigation',{name:'Áreas principais'}).getByRole('link',{name:'Captação'}).click();await page.waitForURL('**/empresas');await page.locator('[data-horizon-screen="/empresas"]').waitFor({state:'visible',timeout:15000});await page.waitForFunction(()=>!document.documentElement.classList.contains('horizon-native-transition'),{},{timeout:5000});
+      if(supported){const result=await page.evaluate(()=>window.__horizonNativeMotion);assert.ok(result.started===1&&result.ready===1,'Transição nativa não foi exibida: '+JSON.stringify(result));}
+     }
     }
     if(role==='agent'&&url==='/configuracoes'){
      await page.getByRole('button',{name:'Verificar recursos do dispositivo'}).click();
