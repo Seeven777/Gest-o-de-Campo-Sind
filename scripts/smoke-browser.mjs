@@ -137,6 +137,8 @@ try{
      await page.getByRole('button',{name:'Abrir todas as funções'}).click();
      const menu=page.getByRole('dialog',{name:'Áreas de trabalho'});
      await menu.waitFor({state:'visible'});
+     assert.equal(await menu.evaluate(el=>el.classList.contains("motion-dock-sheet")),true);
+     assert.equal(await page.locator(".motion-dock-indicator").getAttribute("aria-hidden"),"true");
      const palette=await menu.evaluate(el=>({background:getComputedStyle(el).backgroundColor,heading:getComputedStyle(el.querySelector('h2')).color}));
      assert.equal(palette.background,'rgb(255, 255, 255)');assert.equal(palette.heading,'rgb(36, 33, 30)');
      await menu.getByRole('button',{name:'Fechar',exact:true}).click();await menu.waitFor({state:'hidden'});
@@ -169,6 +171,8 @@ try{
      await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'details');
      await page.getByRole('link',{name:'Abrir a próxima empresa no Waze'}).waitFor({state:'visible'});
      await page.getByRole('button',{name:'Mais opções',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'actions');
+     assert.equal(await sheet.getAttribute('data-motion-panel'),'enabled');
+     await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await sheet.locator('.motion-field-reveal').evaluate(el=>getComputedStyle(el).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
      await discovery.waitFor({state:'visible'});assert.equal((await discovery.innerText()).trim(),'Adicionar empresa');
      await page.getByRole('button',{name:'Liberar o mapa',exact:true}).click();assert.equal(await sheet.getAttribute('data-sheet-level'),'compact');
      await page.getByRole('button',{name:'Expandir detalhes',exact:true}).click();await page.getByRole('button',{name:'Mais opções',exact:true}).click();
@@ -185,7 +189,7 @@ try{
      await page.getByText('Falha sintética de fotografia',{exact:true}).waitFor({state:'visible',timeout:15000}).catch(async e=>{throw Error('Foto não atingiu a API simulada: '+(await page.locator('.crew-form-panel').innerText()).slice(0,800)+'; '+e.message)});
      const retryPhoto=page.getByRole('button',{name:'TENTAR ENVIAR A MESMA FOTO'});await retryPhoto.waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,1);await retryPhoto.click();await page.getByRole('heading',{name:'Registrar visita',exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(photoAttempts,2);
      const q=page.locator('.horizon-question');assert.equal(await q.count(),4);for(let i=0;i<await q.count();i++){await q.nth(i).locator('.navigator-answer').first().click();assert.equal(await q.nth(i).locator('input[type=radio]:checked').count(),1)}
-     await page.locator('#crew-workers').fill('7');const submit=page.getByRole('button',{name:'Concluir visita'});await submit.click();await page.getByText('VISITA ENVIADA!',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(finished,true);
+     await page.locator('#crew-workers').fill('7');const submit=page.getByRole('button',{name:'Concluir visita'});await submit.click();await page.getByText('VISITA ENVIADA!',{exact:true}).waitFor({state:'visible',timeout:15000});assert.equal(finished,true);assert.equal(await page.locator('.motion-success-check').count(),1);
     }
     if(url==='/campo/'+draftRouteId){
      await page.locator('#crew-workers').fill('7');

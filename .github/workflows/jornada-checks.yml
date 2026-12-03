@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, fix/modo-roteirizador-auditoria-ux, feat/campo-ux-v2-20261201]
+    branches: [main, fix/modo-roteirizador-auditoria-ux, feat/campo-ux-v2-20261201, feat/horizon-motion-v1-1]
 permissions:
   contents: read
 jobs:
@@ -54,12 +54,12 @@ jobs:
           npm run test:smoke || { cat /tmp/sind-next.log; exit 1; }
 
       - name: Instalar navegador de teste isolado
-        if: github.ref == 'refs/heads/feat/campo-ux-v2-20261201'
+        if: (github.ref == 'refs/heads/feat/campo-ux-v2-20261201' || github.ref == 'refs/heads/feat/horizon-motion-v1-1')
         run: |
           npm install --prefix /tmp/horizon-browser --no-audit --no-fund --ignore-scripts playwright@1.56.1
           /tmp/horizon-browser/node_modules/.bin/playwright install --with-deps chromium
       - name: Renderizar telas em mobile e desktop (fixtures sem dados reais)
-        if: github.ref == 'refs/heads/feat/campo-ux-v2-20261201'
+        if: (github.ref == 'refs/heads/feat/campo-ux-v2-20261201' || github.ref == 'refs/heads/feat/horizon-motion-v1-1')
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
           DATABASE_NEON_AUTH_BASE_URL: https://ci-auth.example.com
@@ -78,7 +78,7 @@ jobs:
           done
           node scripts/smoke-browser.mjs
       - name: Guardar capturas sintéticas para revisão
-        if: always() && github.ref == 'refs/heads/feat/campo-ux-v2-20261201'
+        if: always() && (github.ref == 'refs/heads/feat/campo-ux-v2-20261201' || github.ref == 'refs/heads/feat/horizon-motion-v1-1')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: horizon-browser-smoke

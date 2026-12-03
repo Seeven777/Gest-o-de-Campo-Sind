@@ -8,7 +8,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "feat/campo-ux-v2-20261201": false
+      "feat/campo-ux-v2-20261201": false,
+      "feat/horizon-motion-v1-1": false
     }
   }
 }

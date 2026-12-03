@@ -1,0 +1,52 @@
+/* Horizon 1.1 — motion layer, no network, timers or third-party assets. */
+:root{--hm-ease:cubic-bezier(.18,.85,.26,1);--hm-spring:cubic-bezier(.2,.8,.25,1.08);--hm-fast:160ms;--hm-medium:280ms;--hm-accent:#f26b1d}
+@keyframes hm-rise{from{opacity:.45;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes hm-actions{from{opacity:.45;transform:translateY(6px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes hm-sheet{from{opacity:.6;scale:.965;translate:0 20px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes hm-fade{from{opacity:0}to{opacity:1}}
+@keyframes hm-check{from{stroke-dashoffset:42}to{stroke-dashoffset:0}}
+@keyframes hm-success{from{scale:.83;opacity:.55}to{scale:1;opacity:1}}
+@keyframes hm-orbit{to{transform:rotate(360deg)}}
+/* Animated active background follows the actual route; no duplicate buttons. */
+.role-dock-track{position:relative;isolation:isolate}
+.role-dock-track .motion-dock-indicator{display:block;position:absolute;inset-block:0;left:var(--motion-dock-left,0);width:var(--motion-dock-width,0);border-radius:12px;background:#ff790020;pointer-events:none;z-index:-1;opacity:0;transition:left var(--hm-medium) var(--hm-ease),opacity var(--hm-fast) ease}
+.role-dock-track[data-motion-dock=active] .motion-dock-indicator{opacity:1}
+.app-shell:not(.journey-shell) .role-dock-track[data-motion-dock=active] .role-dock-item.is-active{background:transparent}
+.role-dock-item .role-dock-icon,.role-dock-item .role-dock-label{transition:transform var(--hm-fast) var(--hm-ease),color var(--hm-fast)}
+.role-dock-item:active:not(:disabled) .role-dock-icon{transform:scale(.88)}
+.role-dock-more[aria-expanded=true] .motion-more-icon{transform:rotate(90deg)}
+.role-dock-more[aria-expanded=true] .motion-more-icon svg{color:var(--hm-accent)}
+.dock-more-root .dock-more-backdrop{animation:hm-fade 160ms ease-out both}
+.dock-more-root .motion-dock-sheet{transform-origin:50% 100%;animation:hm-sheet 300ms var(--hm-spring) both}
+.motion-dock-sheet .dock-more-link{transition:transform var(--hm-fast) var(--hm-ease),background var(--hm-fast),border-color var(--hm-fast)}
+.motion-dock-sheet .dock-more-link:active{transform:scale(.975)}
+.motion-dock-sheet .dock-more-group{animation:hm-rise 240ms var(--hm-ease) both}
+.motion-dock-sheet .dock-more-group:nth-child(2){animation-delay:25ms}
+.motion-dock-sheet .dock-more-group:nth-child(3){animation-delay:50ms}
+.motion-dock-sheet .dock-more-group:nth-child(4){animation-delay:75ms}
+.motion-dock-sheet .dock-more-group:nth-child(5){animation-delay:100ms}
+.app-shell:not(.journey-shell) .motion-page-heading{animation:hm-rise 230ms var(--hm-ease) both}
+@media(hover:hover) and (pointer:fine){
+ .app-shell:not(.journey-shell) .side-link svg,.app-shell:not(.journey-shell) .workspace-tab svg{transition:transform var(--hm-fast) var(--hm-ease)}
+ .app-shell:not(.journey-shell) .side-link:hover svg,.app-shell:not(.journey-shell) .workspace-tab:hover svg{transform:translateX(2px)}
+ .role-dock-item:hover .role-dock-icon{transform:translateY(-2px)}
+}
+/* The navigation map and its geometry are never animated or remounted. */
+.crew-root.crew-journey:not(.crew-is-moving) [data-motion-panel=enabled] .motion-field-reveal{animation:hm-rise 230ms var(--hm-ease) both}
+.crew-root.crew-journey:not(.crew-is-moving) [data-motion-panel=enabled] .motion-field-actions>button{animation:hm-actions 250ms var(--hm-spring) both}
+.crew-root.crew-journey:not(.crew-is-moving) [data-motion-panel=enabled] .motion-field-actions>button:nth-child(2){animation-delay:25ms}
+.crew-root.crew-journey:not(.crew-is-moving) [data-motion-panel=enabled] .motion-field-actions>button:nth-child(3){animation-delay:50ms}
+.crew-root.crew-journey:not(.crew-is-moving) [data-motion-panel=enabled] .motion-field-actions>button:nth-child(4){animation-delay:75ms}
+.crew-root .motion-confirm-action{transition:box-shadow var(--hm-fast),transform var(--hm-fast) var(--hm-ease),background var(--hm-fast)}
+.crew-root:not(.crew-is-moving) .motion-confirm-action:not(:disabled):active{transform:scale(.975);box-shadow:0 0 0 3px #f26b1d33,0 0 25px #f26b1d50!important}
+.crew-root .motion-confirm-action[aria-busy=true]{cursor:wait}
+.crew-root .motion-processing-symbol{position:relative;display:grid;place-items:center;width:76px;height:76px;margin:0 auto 9px;color:var(--hm-accent);border-radius:50%;background:#fff0e6}
+.crew-root .motion-processing-symbol::after{content:"";position:absolute;inset:0;border:2px solid #f26b1d20;border-top-color:var(--hm-accent);border-radius:50%;animation:hm-orbit 900ms linear infinite}
+.crew-root .motion-confirmed .motion-success-emblem{display:grid;place-items:center;animation:hm-success 320ms var(--hm-spring) both}
+.crew-root .motion-success-check{stroke-dasharray:42;stroke-dashoffset:0;animation:hm-check 340ms 70ms ease-out both}
+.crew-root .crew-question-meter>span{transition:width 240ms var(--hm-ease)}
+/* Reduced motion must retain the final, fully visible state. */
+@media(prefers-reduced-motion:reduce){
+ .role-dock-track .motion-dock-indicator,.role-dock-item .role-dock-icon,.role-dock-item .role-dock-label,.dock-more-root .dock-more-backdrop,.dock-more-root .motion-dock-sheet,.motion-dock-sheet .dock-more-group,.motion-dock-sheet .dock-more-link,.app-shell:not(.journey-shell) .motion-page-heading,.app-shell:not(.journey-shell) .side-link svg,.app-shell:not(.journey-shell) .workspace-tab svg,.crew-root.crew-journey [data-motion-panel] .motion-field-reveal,.crew-root.crew-journey [data-motion-panel] .motion-field-actions>button,.crew-root .motion-confirm-action,.crew-root .motion-processing-symbol::after,.crew-root .motion-confirmed .motion-success-emblem,.crew-root .motion-success-check,.crew-root .crew-question-meter>span{animation:none!important;transition:none!important}
+ .crew-root .motion-success-check{stroke-dashoffset:0}
+}

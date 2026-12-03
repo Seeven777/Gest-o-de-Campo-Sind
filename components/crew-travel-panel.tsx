@@ -22,7 +22,7 @@ export function CrewTravelPanel(p:Props){
  const change=(next:SheetLevel)=>{if(!p.driving)setLevel(next)};
  const toggle=()=>{if(swiped.current){swiped.current=false;return}change(open?'compact':'details')};
  return <section className="crew-travel-footer crew-modern-footer" aria-label="Próxima empresa">
-  <div className={'crew-bottom-sheet crew-mapfirst-sheet crew-sheet-'+sheetLevel} data-sheet-level={sheetLevel}>
+  <div className={'crew-bottom-sheet crew-mapfirst-sheet crew-sheet-'+sheetLevel} data-sheet-level={sheetLevel} data-motion-panel={p.driving?"locked":"enabled"}>
    <button type="button" className="crew-sheet-handle" aria-label={open?'Recolher painel':'Expandir detalhes'} aria-expanded={open} aria-controls={detailsId} disabled={p.driving}
     onPointerDown={e=>{if(p.driving)return;swiped.current=false;drag.current={y:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const start=drag.current;drag.current=null;if(!start||start.id!==e.pointerId||p.driving)return;const delta=e.clientY-start.y;if(Math.abs(delta)<35)return;swiped.current=true;change(delta<0?(sheetLevel==='compact'?'details':'actions'):(sheetLevel==='actions'?'details':'compact'))}}
@@ -37,7 +37,7 @@ export function CrewTravelPanel(p:Props){
     <div className="crew-sheet-distance"><strong>{p.distanceLabel}</strong><span>{p.distanceKind}{p.etaLabel?' · '+p.etaLabel:''}</span></div>
    </div>
    <div className="crew-sheet-actions">
-    <button type="button" className="crew-arrived" disabled={p.busy||p.driving}
+    <button type="button" className="crew-arrived motion-confirm-action" disabled={p.busy||p.driving}
      title={p.driving?'Pare o veículo em segurança antes de registrar a chegada.':'Confirmar chegada com veículo parado'}
      onClick={p.onArrive}><MapPin size={20}/> Cheguei ao local</button>
     {!p.following&&p.onFollowRoute&&<button className="crew-follow-compact" type="button" disabled={p.driving||p.busy} onClick={()=>{p.onFollowRoute?.();change('compact')}} aria-label="Voltar à navegação"><LocateFixed size={20}/><span>Centralizar</span></button>}
@@ -45,7 +45,7 @@ export function CrewTravelPanel(p:Props){
    {p.error&&<p className="crew-sheet-alert" role="alert">{p.error}</p>}
    {p.gpsUnavailable&&<p className="crew-mapfirst-status" role="status">GPS impreciso ou indisponível · confirme com o veículo parado.</p>}
    {p.navigationError&&!p.gpsUnavailable&&<p className="crew-mapfirst-status" role="status">Percurso indisponível · consulte os detalhes com o veículo parado.</p>}
-   {open&&<div className="crew-mapfirst-details" id={detailsId}>
+   {open&&<div className="crew-mapfirst-details motion-field-reveal" id={detailsId}>
     {p.address&&<div className="crew-mapfirst-address"><span>DESTINO</span><strong>{p.address}</strong></div>}
     {p.wazeUrl&&<a className={'crew-waze-link crew-sheet-waze'+(p.driving?' is-driving':'')}
      href={p.wazeUrl} target="_blank" rel="noopener noreferrer" tabIndex={p.driving?-1:0}
@@ -59,7 +59,7 @@ export function CrewTravelPanel(p:Props){
     {p.navigationError&&<p className="crew-sheet-note">{p.routingMessage||(p.addressOnly?'Sem coordenadas confirmadas. Abra o Waze pelo endereço e confira o destino.':'Não foi possível obter o percurso pelas ruas. Use o Waze com o veículo parado.')}</p>}
     {p.navigationError&&p.onRetryRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy||p.routingBusy} onClick={p.onRetryRoute}>Tentar recalcular percurso</button>}
     <button type="button" className="crew-more-trigger" aria-expanded={all} aria-controls={'crew-more-'+p.stopId} disabled={p.driving} onClick={()=>change(all?'details':'actions')}><MoreHorizontal size={18}/> {all?'Menos opções':'Mais opções'}{all?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</button>
-    {all&&<div id={'crew-more-'+p.stopId} className="crew-mapfirst-tools">
+    {all&&<div id={'crew-more-'+p.stopId} className="crew-mapfirst-tools motion-field-actions">
      {p.following&&p.roadVisible&&p.onFitRoute&&<button className="horizon-route-action" type="button" disabled={p.driving||p.busy} onClick={()=>{p.onFitRoute?.();change('compact')}}><Maximize2 size={18}/> Ver percurso completo</button>}
      <button type="button" className="crew-add-company" aria-label="Adicionar empresa encontrada" disabled={p.busy||p.driving} onClick={p.onAddCompany}><Building2 size={18}/> Adicionar empresa</button>
      <button type="button" className="horizon-route-action" disabled={p.busy||p.driving} onClick={()=>{change('compact');p.onReport()}}>Relatório pessoal</button>
