@@ -21,10 +21,10 @@ export function MotionRuntime(){
    deadline=window.setTimeout(stop,8000);
   };
   const routeReady=()=>stop();
-  document.addEventListener('click',click);
+  document.addEventListener('click',click,true);
   window.addEventListener('horizon-screen-ready',routeReady);
   media.addEventListener('change',stop);
-  return()=>{stop();document.removeEventListener('click',click);window.removeEventListener('horizon-screen-ready',routeReady);media.removeEventListener('change',stop)};
+  return()=>{stop();document.removeEventListener('click',click,true);window.removeEventListener('horizon-screen-ready',routeReady);media.removeEventListener('change',stop)};
  },[]);
  useEffect(()=>{
   const media=window.matchMedia('(prefers-reduced-motion: reduce)');

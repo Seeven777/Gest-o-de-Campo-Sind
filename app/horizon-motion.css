@@ -136,7 +136,7 @@
 .horizon-motion-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:3000;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 0%,#f26b1d 22%,#ffc07e 50%,#f26b1d 78%,transparent 100%);transform-origin:left center}
 @keyframes hm-deck-dismiss{from{opacity:1;scale:1;translate:0 0}to{opacity:0;scale:.86;translate:0 60px}}
 @keyframes hm-backdrop-dismiss{to{opacity:0}}
-.dock-more-root[data-motion-closing=true] .motion-dock-sheet{animation:hm-deck-dismiss 300ms cubic-bezier(.4,0,.7,.2) both!important}
+ .dock-more-root[data-motion-closing=true] .motion-dock-sheet{animation:hm-deck-dismiss 300ms cubic-bezier(.4,0,.7,.2) both!important;pointer-events:none}
 .dock-more-root[data-motion-closing=true] .dock-more-backdrop{animation:hm-backdrop-dismiss 290ms ease both}
 @media(min-width:1000px){
  .app-shell:not(.journey-shell){transition:grid-template-columns 340ms cubic-bezier(.18,.84,.24,1)}
