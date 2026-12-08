@@ -14,17 +14,17 @@
 - A tela `/login` oferece **Criar conta**.
 - Nome, e-mail e senha são enviados para o Neon Auth, **não** para as tabelas de aplicação.
 - A solicitação é criada em `access_requests` mediante sessão autenticada; o e-mail da solicitação é obtido da sessão no servidor, nunca confiado ao corpo da requisição.
-- Se a conta necessitar confirmar e-mail, a pessoa deve primeiro realizar essa confirmação pelo Neon Auth e entrar novamente.
+- Não há confirmação de e-mail: o acesso depende exclusivamente da aprovação administrativa (`require_email_verification = false` no Neon Auth).
 - A tela `/aguardando` mostra o estado sem expor dados internos.
 - `/equipes` permite ao administrador aprovar ou recusar. O papel é escolhido **apenas pelo administrador**.
 - Ao aprovar, `app_profiles` é criado/ativado em uma única operação SQL atômica.
-- Por segurança, aprovar requer `neon_auth."user"."emailVerified" = true`; o cadastro de conta, por si só, não garante posse do e-mail.
+- Aprovar não exige e-mail verificado: a decisão é exclusivamente administrativa. A aprovação nunca concede o cargo de administrador; admin só por convite emitido por outro administrador.
 
 ## Atenção
 
 O Neon Auth pode permitir cadastro público no serviço de identidades. **Isso não concede acesso à plataforma.** Todas as APIs do projeto devem sempre checar `currentIdentity` ou `withRole`.
 
-Não altere `emailVerified` nem senhas diretamente via SQL. Configure o envio oficial de verificação de e-mail no Neon Auth antes de abrir o cadastro para outros colaboradores.
+Não altere `emailVerified` nem senhas diretamente via SQL. A verificação de e-mail do provedor está desativada (`require_email_verification = false`); não a reative sem decisão da administração.
 
 Se você já aplicou o pacote v0.3 baseado em convites, desative/remova os endpoints `/api/access-invitations` e `/api/access-invitations/redeem` e a página `/convite`. Caso contrário, o fluxo antigo de convites continuaria como meio alternativo de ativação.
 

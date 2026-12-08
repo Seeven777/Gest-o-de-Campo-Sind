@@ -11,7 +11,7 @@ Objetivo: centralizar ações da equipe sem parecer CRM tradicional. A experiên
 
 ### Escopo de usuários e permissões
 
-Roles reais em `lib/access.ts`: `admin`, `supervisor`, `agent`. Gestão de sessão via Neon Auth + tabela `app_profiles` no Neon/Postgres. Solicitações via `access_requests`; aprovação **exclusiva do admin**, após verificar e-mail, concede perfil e ativação. Agentes jamais podem aprovar ou alterar as próprias permissões. Marketing como perfil próprio é objetivo futuro: **não criar atalhos/autorizações sem modelo de acesso explícito no backend**.
+Roles reais em `lib/access.ts`: `admin`, `supervisor`, `agent`. Gestão de sessão via Neon Auth + tabela `app_profiles` no Neon/Postgres. Solicitações via `access_requests`; aprovação **exclusiva do admin**, sem verificação de e-mail, concede perfil e ativação. Agentes jamais podem aprovar ou alterar as próprias permissões. Marketing como perfil próprio é objetivo futuro: **não criar atalhos/autorizações sem modelo de acesso explícito no backend**.
 
 - **Agente de campo**: Meu dia, Minha jornada, confirmar chegada, foto da fachada, formulário de visita, meus resultados, despesas, perfil; visualizar somente as rotas e empresas atribuídas.
 - **Supervisor**: acompanhar as equipes, roteiros, visitas e resultados segundo as regras do servidor; não conceder `admin` nem aprovar cadastros sem autorização explícita.

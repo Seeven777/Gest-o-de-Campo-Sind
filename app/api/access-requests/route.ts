@@ -8,6 +8,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const isRole = (role: string): role is 'admin'|'supervisor'|'agent'|'cadastro'|'rh' => ['admin','supervisor','agent','cadastro','rh'].includes(role);
+// Aprovar uma solicitação nunca concede administrador: o cargo de admin só
+// pode ser concedido por convite emitido por outro administrador.
+const isApprovableRole = (role: string): role is 'supervisor'|'agent'|'cadastro'|'rh' => isRole(role) && role !== 'admin';
 const validId=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 const genericError = () => NextResponse.json({error:'Não foi possível concluir a solicitação.'}, {status:500});
 
@@ -120,7 +123,7 @@ export async function PATCH(request:Request) {
     }
     const id = String(body.id||'');
     const role = String(body.role||'agent');
-    if (!validId(id) || !['approve','reject'].includes(action) || (action==='approve'&&!isRole(role)))
+    if (!validId(id) || !['approve','reject'].includes(action) || (action==='approve'&&!isApprovableRole(role)))
       return NextResponse.json({error:'Solicitação inválida.'},{status:400});
 
     if(action==='approve'&&(role==='cadastro'||role==='rh')&&!(await isSchemaReady(role==='rh'?'rh':'cadastro')))
