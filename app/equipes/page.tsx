@@ -57,6 +57,23 @@ export default function Equipes(){
   }catch(e){setError(e instanceof Error?e.message:'Falha ao analisar solicitação.');}
   finally{mutationFlight.current=false;setBusy(null);}
  }
+ async function repairProfile(request:Request){
+  if(mutationFlight.current||loading||listError)return;
+  const role=roles[request.id]||repairDefaultRole(request);
+  if(!roleAvailable(role)){
+   setRoleIssues(p=>({...p,[request.id]:roleHelp(role)}));return;
+  }
+  if(!window.confirm(`Criar o perfil de ${request.full_name} como ${labels[role]}? A conta passará a ter acesso ao sistema.`))return;
+  setRoleIssues(p=>({...p,[request.id]:''}));
+  mutationFlight.current=true;setBusy(request.id);setMessage('');setError('');
+  try{
+   const r=await fetch('/api/access-requests',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:request.id,action:'repair-profile',role})});
+   const json=await r.json();if(!r.ok)throw new Error(json.error||'Falha no reparo.');
+   setMessage('Perfil reparado. O usuário poderá entrar no sistema.');
+   await load();
+  }catch(e){setError(e instanceof Error?e.message:'Falha ao reparar o acesso.');}
+  finally{mutationFlight.current=false;setBusy(null);}
+ }
  async function changeProfileRole(profile:Profile){
   if(mutationFlight.current||loading||listError)return;
   const nextRole=profileRoles[profile.auth_user_id]||profile.role;
@@ -90,6 +107,8 @@ export default function Equipes(){
   finally{mutationFlight.current=false;setBusy(null)}
  }
  const pending=requests.filter(r=>r.status==='pending');
+ const inconsistent=requests.filter(r=>r.status==='approved'&&!profiles.some(p=>p.auth_user_id===r.auth_user_id&&p.is_active));
+ const repairDefaultRole=(r:Request):Role=>(r.assigned_role&&r.assigned_role!=='admin')?r.assigned_role:'supervisor';
  const roleStatus=(role:Role)=>getRoleReadinessStatus(role,readiness,readinessError);
  const roleAvailable=(role:Role)=>roleStatus(role)==='ready';
  const roleHelp=(role:Role)=>{
@@ -106,6 +125,7 @@ export default function Equipes(){
    <div className="cards" style={{gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))'}}>
     <div className="card"><div className="metric-top"><span className="label">Aguardando aprovação</span><span className="metric-icon orange"><Clock3 size={19}/></span></div><strong>{pending.length}</strong><em>Solicitações para analisar</em></div>
     <div className="card"><div className="metric-top"><span className="label">Pessoas autorizadas</span><span className="metric-icon"><UsersRound size={19}/></span></div><strong>{profiles.filter(p=>p.is_active).length}</strong><em>Perfis com acesso ativo</em></div>
+    {inconsistent.length>0&&<div className="card"><div className="metric-top"><span className="label">Acessos para reparar</span><span className="metric-icon orange"><Info size={19}/></span></div><strong>{inconsistent.length}</strong><em>Aprovados sem perfil ativo</em></div>}
    </div>
    {readinessError&&<section className="panel" role="alert" style={{marginBottom:20,borderColor:'#e6ae7b'}}>
     <strong>Não foi possível verificar a preparação do Neon.</strong>
@@ -137,6 +157,23 @@ export default function Equipes(){
      </div>)}
     </div>}
    </section>
+   {inconsistent.length>0&&<section className="panel" style={{marginBottom:20}}>
+    <div className="panel-title"><div><small>REPARO DE ACESSO</small><h2>Acessos aprovados sem perfil</h2></div><Info color="#b7791f" size={24}/></div>
+    <p className="muted">Estas contas tiveram a solicitação aprovada, mas não têm perfil ativo — por isso não conseguem entrar no sistema. Escolha o cargo e repare o acesso. O reparo nunca concede administrador.</p>
+    <div style={{display:'grid',gap:12,marginTop:20}}>
+     {inconsistent.map(r=><div key={r.id} style={{padding:18,border:'1px solid var(--line)',borderRadius:14,display:'flex',alignItems:'center',gap:18,flexWrap:'wrap',justifyContent:'space-between'}}>
+      <div style={{minWidth:220,flex:1}}><strong style={{fontSize:15}}>{r.full_name}</strong><p className="muted" style={{margin:'5px 0'}}>{r.email}</p><span className="pill warn">Aprovada sem perfil ativo</span>
+       <span style={{display:'block',marginTop:6,fontSize:12,color:'var(--muted)'}}>Solicitação aprovada · conta sem acesso até o reparo</span></div>
+      <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+       <select aria-label={`Perfil para ${r.full_name}`} className="field" value={roles[r.id]||repairDefaultRole(r)} onChange={e=>{setRoles(p=>({...p,[r.id]:e.target.value as Role}));setRoleIssues(p=>({...p,[r.id]:''}))}}>
+        <option value="agent">Agente de campo</option><option value="cadastro">Cadastro sindical</option><option value="rh">Recursos Humanos</option><option value="supervisor">Supervisor</option>
+       </select>
+       <button className="button" disabled={busy!==null} title="Criar o perfil com o cargo selecionado." onClick={()=>void repairProfile(r)}><UserCheck size={16}/> Reparar perfil</button>
+       {((!roleAvailable(roles[r.id]||repairDefaultRole(r))||roleIssues[r.id])&&(roles[r.id]||repairDefaultRole(r))!=='admin')&&<p className="staff-role-help" role="status"><Info size={17} aria-hidden="true"/><span>{roleIssues[r.id]||roleHelp(roles[r.id]||repairDefaultRole(r))}</span></p>}
+      </div>
+     </div>)}
+    </div>
+   </section>}
    <details open className="panel staff-verified-collapsible" style={{marginBottom:20}}>
     <summary><UsersRound size={20}/> Contas do Neon Auth sem solicitação <strong>{accountsWithoutRequest.length}</strong></summary>
     <div className="staff-verified-content"><h2>Localizar e adicionar uma conta</h2>
