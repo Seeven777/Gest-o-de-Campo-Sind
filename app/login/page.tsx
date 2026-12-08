@@ -15,7 +15,7 @@ const title:Record<Mode,string>={
 };
 const description:Record<Mode,string>={
  login:'Entre com suas credenciais para continuar seu trabalho no SindPetshop-SP.',
- register:'Crie uma conta e envie sua solicitação para análise da administração.',
+ register:'Crie uma conta. A administração avaliará e concederá o acesso.',
  recover:'Informe o e-mail cadastrado para receber um link de recuperação de senha.'
 };
 export default function Login(){
@@ -66,7 +66,7 @@ export default function Login(){
     const login=await authClient.signIn.email({email:email.trim().toLowerCase(),password});
     if(login.error){
      resetMode('login');
-     setNotice('Conta criada. Verifique seu e-mail, se solicitado pelo Neon Auth, e entre novamente. O acesso depende de aprovação administrativa.');
+     setNotice('Conta criada. Entre com suas credenciais; o acesso será liberado somente após aprovação administrativa.');
      return;
     }
     const request=await fetch('/api/access-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({full_name:fullName})});
@@ -134,7 +134,7 @@ export default function Login(){
    {error&&<p className="auth-message auth-error" role="alert">{error}</p>}
    {notice&&<p className="auth-message auth-success" role="status"><CheckCircle2 size={18} aria-hidden="true"/>{notice}</p>}
    <button className="auth-submit" type="submit" disabled={busy}>
-    <span>{busy?'Processando...':mode==='login'?'Entrar no sistema':mode==='register'?'Criar conta e solicitar acesso':'Enviar instruções'}</span>
+    <span>{busy?'Processando...':mode==='login'?'Entrar no sistema':mode==='register'?'Criar conta':'Enviar instruções'}</span>
     <ArrowRight size={22} aria-hidden="true"/>
    </button>
   </form>
@@ -148,7 +148,7 @@ export default function Login(){
    </>:
    <>
     {mode==='register'&&<div className="auth-approval-note"><ShieldCheck size={20}/>
-      <span>Seu acesso ficará <strong>aguardando aprovação</strong>. A administração definirá as permissões do seu perfil.</span>
+      <span>Seu cadastro ficará <strong>aguardando aprovação administrativa</strong>. A administração definirá as permissões do seu perfil. Não é necessária aprovação por e-mail.</span>
      </div>}
     <button type="button" disabled={busy} onClick={()=>switchMode('login')} className="auth-back">
      <ArrowLeft size={17}/> Voltar ao login
