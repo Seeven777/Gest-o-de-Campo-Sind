@@ -72,3 +72,14 @@ git push
 Depois do lockfile, configure o comando de instalação na Vercel para `npm ci`, se desejar verificação estrita.
 
 Este projeto é um MVP inicial. Roteirização, GPS, fotos e reembolso não estão prontos para uso real.
+
+## 7. Domínio de produção precisa acompanhar a main
+
+Em 08/12/2026 o domínio `gest-o-de-campo-sind.vercel.app` estava apontando para um deploy antigo (de 03/12, da branch `feat/campo-ux-v2-20261201`), mesmo com deploys de produção mais recentes da `main` prontos na Vercel. O site servia código anterior aos PRs #72/#73, incluindo a antiga trava de verificação de e-mail na aprovação. O problema foi corrigido reatribuindo o alias do domínio ao deploy de produção atual da `main`.
+
+Depois de cada merge na `main`, confira se o domínio serve o código novo:
+
+- Abra `https://gest-o-de-campo-sind.vercel.app/equipes` e verifique se a seção "Contas do Neon Auth sem solicitação" aparece e se não há trava de e-mail no botão Aprovar.
+- Ou confira no Vercel (Deployments → Production) se o alias `gest-o-de-campo-sind.vercel.app` está no deploy de produção mais recente; se estiver preso a um deploy antigo, reatribua o alias ao deploy atual.
+
+Não promova deploys de branch de funcionalidade para produção sem revisar: o domínio passa a servir aquele deploy até ser reatribuído.

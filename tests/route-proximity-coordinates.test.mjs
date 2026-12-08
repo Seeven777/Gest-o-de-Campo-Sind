@@ -29,3 +29,12 @@ test('ranking de proximidade não inventa distâncias',()=>{
  assert.equal(result[0].nearest_km,null);
  assert.equal(result[0].same_city,true);
 });
+
+test('coordenada 0,0 não conta como empresa localizada',()=>{
+ const companies=[company('válida',-23.55,-46.63),company('zero',0,0)];
+ const report=evaluateRoute(companies);
+ assert.equal(report.located,1);
+ assert.equal(report.coverage,50);
+ assert.deepEqual(report.points.map(x=>x.id),['válida']);
+ assert.ok(report.warnings.some(x=>x.includes('1 empresa(s) sem coordenadas')));
+});
