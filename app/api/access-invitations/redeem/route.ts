@@ -37,8 +37,7 @@ export async function POST(req:Request){
       where token_hash=$1 and lower(email)=$3 and revoked_at is null
         and accepted_at is null and expires_at>now()
         and exists (select 1 from neon_auth."user" account
-          where account.id::text=$2 and lower(account.email)=$3
-            and account."emailVerified"=true)
+          where account.id::text=$2 and lower(account.email)=$3)
       returning id,full_name,role
     ), inserted as (
       insert into app_profiles(auth_user_id,full_name,role,is_active)
