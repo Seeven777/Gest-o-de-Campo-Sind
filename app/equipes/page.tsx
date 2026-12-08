@@ -7,12 +7,12 @@ import {getRoleReadinessStatus} from '@/lib/role-editor';
 import './equipes.css';
 
 type Role='admin'|'supervisor'|'agent'|'cadastro'|'rh';
-type Request={id:string;auth_user_id:string;email:string;full_name:string;status:'pending'|'approved'|'rejected';assigned_role:Role|null;email_verified:boolean;created_at:string};
+type Request={id:string;auth_user_id:string;email:string;full_name:string;status:'pending'|'approved'|'rejected';assigned_role:Role|null;created_at:string};
 type VerifiedAccount={auth_user_id:string;full_name:string;email:string};
 type Profile={auth_user_id:string;full_name:string;email:string|null;role:Role;is_active:boolean};
 const labels:Record<Role,string>={admin:'Administrador',supervisor:'Supervisor',agent:'Agente de campo',cadastro:'Cadastro sindical',rh:'Recursos Humanos'};
 export default function Equipes(){
- const [requests,setRequests]=useState<Request[]>([]),[profiles,setProfiles]=useState<Profile[]>([]),[verifiedWithoutRequest,setVerifiedWithoutRequest]=useState<VerifiedAccount[]>([]);
+ const [requests,setRequests]=useState<Request[]>([]),[profiles,setProfiles]=useState<Profile[]>([]),[accountsWithoutRequest,setAccountsWithoutRequest]=useState<VerifiedAccount[]>([]);
  const [readiness,setReadiness]=useState<{cadastro:boolean;rh:boolean;environment:'production'|'preview'|'development'}|null>(null);
  const [readinessError,setReadinessError]=useState(false);
  const [loading,setLoading]=useState(true),[denied,setDenied]=useState(false),[busy,setBusy]=useState<string|null>(null);
@@ -30,8 +30,8 @@ export default function Equipes(){
    if(r.status===401||r.status===403){setDenied(true);return;}
    const json=await r.json();if(epoch!==listEpoch.current)return;if(!r.ok)throw new Error(json.error||'Falha ao consultar solicitações.');
    if(!('requests' in json)){setDenied(true);return;}
-   setDenied(false);setRequests(json.requests||[]);setProfiles(json.profiles||[]);setVerifiedWithoutRequest(json.verifiedWithoutRequest||[]);
-  }catch(e){if(epoch===listEpoch.current){setRequests([]);setProfiles([]);setVerifiedWithoutRequest([]);setListError(e instanceof Error?e.message:'Falha ao consultar equipes.')}}
+   setDenied(false);setRequests(json.requests||[]);setProfiles(json.profiles||[]);setAccountsWithoutRequest(json.accountsWithoutRequest||[]);
+  }catch(e){if(epoch===listEpoch.current){setRequests([]);setProfiles([]);setAccountsWithoutRequest([]);setListError(e instanceof Error?e.message:'Falha ao consultar equipes.')}}
   finally{if(epoch===listEpoch.current)setLoading(false);}
  },[]);
  useEffect(()=>{void load();
@@ -83,7 +83,7 @@ export default function Equipes(){
   mutationFlight.current=true;setBusy(account.auth_user_id);setError('');setMessage('');
   try{
    const r=await fetch('/api/access-requests',{method:'PATCH',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'queue-verified',auth_user_id:account.auth_user_id})});
+    body:JSON.stringify({action:'queue-account',auth_user_id:account.auth_user_id})});
    const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao adicionar à fila.');
    await load();setMessage('Conta verificada adicionada à fila. Escolha o cargo e aprove o acesso separadamente.');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao adicionar conta.')}
@@ -122,16 +122,14 @@ export default function Equipes(){
     {pending.length===0?<div className="empty"><div><CheckCircle2 size={30} color="#4d8e67"/><strong>Nenhuma solicitação pendente</strong><p>Novos cadastros aparecerão nesta seção para análise.</p></div></div>:<div style={{display:'grid',gap:12,marginTop:20}}>
      {pending.map(r=><div key={r.id} style={{padding:18,border:'1px solid var(--line)',borderRadius:14,display:'flex',alignItems:'center',gap:18,flexWrap:'wrap',justifyContent:'space-between'}}>
       <div style={{minWidth:220,flex:1}}><strong style={{fontSize:15}}>{r.full_name}</strong><p className="muted" style={{margin:'5px 0'}}>{r.email}</p><span className="pill warn">Aguardando desde {new Date(r.created_at).toLocaleDateString('pt-BR')}</span>
-       <span style={{display:'block',marginTop:6,fontSize:12,color:r.email_verified?'#26704d':'#b45328'}}>
-        {r.email_verified?'E-mail verificado neste Neon':'E-mail não verificado neste Neon'}
-       </span></div>
+       <span style={{display:'block',marginTop:6,fontSize:12,color:'var(--muted)'}}>Conta cadastrada · aguardando decisão administrativa</span></div>
       <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
        <select aria-label={`Perfil para ${r.full_name}`} className="field" value={roles[r.id]||'agent'} onChange={e=>{setRoles(p=>({...p,[r.id]:e.target.value as Role}));setRoleIssues(p=>({...p,[r.id]:''}))}}>
         <option value="agent">Agente de campo</option><option value="cadastro">Cadastro sindical</option><option value="rh">Recursos Humanos</option><option value="supervisor">Supervisor</option><option value="admin">Administrador</option>
        </select>
        <button className="button"
-        disabled={busy!==null||!r.email_verified}
-        title={!r.email_verified?'Verifique o e-mail no Neon Auth deste ambiente.':'Verificar e aprovar o cargo selecionado.'}
+        disabled={busy!==null}
+        title="Aprovar o cargo selecionado."
         onClick={()=>void decide(r,'approve')}><UserCheck size={16}/> Aprovar</button>
        <button className="button secondary" disabled={busy!==null} onClick={()=>void decide(r,'reject')}><XCircle size={16}/> Recusar</button>
        {((!roleAvailable(roles[r.id]||'agent')||roleIssues[r.id])&&(roles[r.id]||'agent')!=='admin')&&<p className="staff-role-help" role="status"><Info size={17} aria-hidden="true"/><span>{roleIssues[r.id]||roleHelp(roles[r.id]||'agent')}</span></p>}
@@ -139,12 +137,12 @@ export default function Equipes(){
      </div>)}
     </div>}
    </section>
-   {verifiedWithoutRequest.length>0&&<details className="panel staff-verified-collapsible" style={{marginBottom:20}}>
-    <summary><UsersRound size={20}/> Contas verificadas fora da fila <strong>{verifiedWithoutRequest.length}</strong></summary>
+   {accountsWithoutRequest.length>0&&<details className="panel staff-verified-collapsible" style={{marginBottom:20}}>
+    <summary><UsersRound size={20}/> Contas cadastradas fora da fila <strong>{accountsWithoutRequest.length}</strong></summary>
     <div className="staff-verified-content"><h2>Adicionar contas à fila</h2>
-    <p className="muted">Estas contas têm e-mail verificado neste Neon, mas não estão na fila. Enviá-las à fila não libera o acesso. Contas criadas em outra branch do Neon não aparecem aqui.</p>
+    <p className="muted">Estas contas ainda não têm solicitação de acesso. Adicioná-las à fila não libera o sistema: somente a aprovação de um administrador concede acesso.</p>
     <div style={{display:'grid',gap:10}}>
-     {verifiedWithoutRequest.map(account=><div key={account.auth_user_id} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:12,padding:12,border:'1px solid var(--line)',borderRadius:12}}>
+     {accountsWithoutRequest.map(account=><div key={account.auth_user_id} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:12,padding:12,border:'1px solid var(--line)',borderRadius:12}}>
       <div style={{flex:1,minWidth:180}}><strong>{account.full_name}</strong><small style={{display:'block',marginTop:4}}>{account.email}</small></div>
       <button type="button" className="button secondary" disabled={busy!==null} onClick={()=>void queueVerified(account)}>Adicionar à fila</button>
      </div>)}
