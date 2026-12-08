@@ -110,7 +110,7 @@ Atualizada em 11/11/2026. Branch: `fix/modo-roteirizador-auditoria-ux`. Registro
 ### Conclusão e reabertura de jornada; segurança de convites (11/11/2026)
 - A última parada concluída marca a rota como `completed` no mesmo SQL que registra as respostas, desde que todas as demais paradas estejam `visited`. O dashboard passa a mostrar a rota como concluída.
 - Quando a central solicita ajustes (`needs_more`), a parada volta para `arrived` e uma rota antes concluída é reaberta em `in_progress` no mesmo comando que registra a decisão. Isso permite ao agente reenviar as respostas e retomar o GPS mediante consentimento.
-- Aceitar um convite exige uma conta Neon Auth com **e-mail verificado** e exatamente igual ao convite. O critério é aplicado dentro do próprio SQL que consome o token, protegendo inclusive convites de administrador.
+- Aceitar um convite exige uma conta Neon Auth com e-mail exatamente igual ao convite (sem exigência de e-mail verificado). O critério é aplicado dentro do próprio SQL que consome o token, protegendo inclusive convites de administrador.
 - Mudanças pendentes de CI, de homologação autenticada e de Preview, sem aplicação de migrações ou alterações em bancos.
 
 ## Sprint 2 — navegação de campo, rotas e inteligência territorial (11/11/2026)

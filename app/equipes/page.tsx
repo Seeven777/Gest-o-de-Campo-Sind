@@ -125,7 +125,7 @@ export default function Equipes(){
        <span style={{display:'block',marginTop:6,fontSize:12,color:'var(--muted)'}}>Conta cadastrada · aguardando decisão administrativa</span></div>
       <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
        <select aria-label={`Perfil para ${r.full_name}`} className="field" value={roles[r.id]||'agent'} onChange={e=>{setRoles(p=>({...p,[r.id]:e.target.value as Role}));setRoleIssues(p=>({...p,[r.id]:''}))}}>
-        <option value="agent">Agente de campo</option><option value="cadastro">Cadastro sindical</option><option value="rh">Recursos Humanos</option><option value="supervisor">Supervisor</option><option value="admin">Administrador</option>
+        <option value="agent">Agente de campo</option><option value="cadastro">Cadastro sindical</option><option value="rh">Recursos Humanos</option><option value="supervisor">Supervisor</option>
        </select>
        <button className="button"
         disabled={busy!==null}

@@ -21,7 +21,7 @@ Auditoria de código realizada em 10/11/2026, **sem executar testes autenticados
 
 ## Fluxo de teste proposto
 1. Criar campanha com período atual.
-2. Criar conta de teste como agente, verificar e-mail, aprovar como agente na área Pessoas & Acessos.
+2. Criar conta de teste como agente e aprovar como agente na área Pessoas & Acessos (sem verificação de e-mail).
 3. Em Rotas, pesquisar e selecionar 2 empresas da base existente; atribuir a campanha e agente; publicar rota.
 4. Acessar a plataforma como agente (ou celular), consultar rota e permitir GPS. Fazer check-in e concluir visita.
 5. Voltar como supervisor/admin e revisar a visita; verificar alteração de `field_status`.
