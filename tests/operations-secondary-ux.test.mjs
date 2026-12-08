@@ -16,7 +16,7 @@ test('Cadastro mantém a confirmação manual e informa diferença do sistema of
 test('Equipes preserva fila e mostra contas verificadas sob demanda',()=>{
  const s=read('app/equipes/page.tsx');
  assert.match(s,/staff-verified-collapsible/);
- assert.match(s,/queueVerified\(account\)/);
+ assert.match(s,/queueAccount\(account\)/);
  assert.match(s,/decide\(r,'approve'\)/);
 });
 test('Controles recolhíveis têm foco e responsividade',()=>{
