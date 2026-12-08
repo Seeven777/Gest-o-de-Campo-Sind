@@ -8,11 +8,11 @@ import './equipes.css';
 
 type Role='admin'|'supervisor'|'agent'|'cadastro'|'rh';
 type Request={id:string;auth_user_id:string;email:string;full_name:string;status:'pending'|'approved'|'rejected';assigned_role:Role|null;created_at:string};
-type VerifiedAccount={auth_user_id:string;full_name:string;email:string};
+type AccountWithoutRequest={auth_user_id:string;full_name:string;email:string};
 type Profile={auth_user_id:string;full_name:string;email:string|null;role:Role;is_active:boolean};
 const labels:Record<Role,string>={admin:'Administrador',supervisor:'Supervisor',agent:'Agente de campo',cadastro:'Cadastro sindical',rh:'Recursos Humanos'};
 export default function Equipes(){
- const [requests,setRequests]=useState<Request[]>([]),[profiles,setProfiles]=useState<Profile[]>([]),[accountsWithoutRequest,setAccountsWithoutRequest]=useState<VerifiedAccount[]>([]);
+ const [requests,setRequests]=useState<Request[]>([]),[profiles,setProfiles]=useState<Profile[]>([]),[accountsWithoutRequest,setAccountsWithoutRequest]=useState<AccountWithoutRequest[]>([]);
  const [readiness,setReadiness]=useState<{cadastro:boolean;rh:boolean;environment:'production'|'preview'|'development'}|null>(null);
  const [readinessError,setReadinessError]=useState(false);
  const [loading,setLoading]=useState(true),[denied,setDenied]=useState(false),[busy,setBusy]=useState<string|null>(null);
@@ -77,7 +77,7 @@ export default function Equipes(){
   }catch(e){const msg=e instanceof Error?e.message:'Não foi possível alterar o cargo.';setError(msg);setRoleIssues(p=>({...p,[profile.auth_user_id]:msg}))}
   finally{mutationFlight.current=false;setBusy(null)}
  }
- async function queueVerified(account:VerifiedAccount){
+ async function queueAccount(account:AccountWithoutRequest){
   if(mutationFlight.current||loading||listError)return;
   if(!window.confirm('Adicionar '+account.email+' à fila de aprovação, sem conceder acesso agora?'))return;
   mutationFlight.current=true;setBusy(account.auth_user_id);setError('');setMessage('');
@@ -85,7 +85,7 @@ export default function Equipes(){
    const r=await fetch('/api/access-requests',{method:'PATCH',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action:'queue-account',auth_user_id:account.auth_user_id})});
    const d=await r.json();if(!r.ok)throw Error(d.error||'Falha ao adicionar à fila.');
-   await load();setMessage('Conta verificada adicionada à fila. Escolha o cargo e aprove o acesso separadamente.');
+   await load();setMessage('Conta adicionada à fila. Escolha o cargo e aprove o acesso separadamente.');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao adicionar conta.')}
   finally{mutationFlight.current=false;setBusy(null)}
  }
@@ -144,7 +144,7 @@ export default function Equipes(){
     <div style={{display:'grid',gap:10}}>
      {accountsWithoutRequest.map(account=><div key={account.auth_user_id} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:12,padding:12,border:'1px solid var(--line)',borderRadius:12}}>
       <div style={{flex:1,minWidth:180}}><strong>{account.full_name}</strong><small style={{display:'block',marginTop:4}}>{account.email}</small></div>
-      <button type="button" className="button secondary" disabled={busy!==null} onClick={()=>void queueVerified(account)}>Adicionar à fila</button>
+      <button type="button" className="button secondary" disabled={busy!==null} onClick={()=>void queueAccount(account)}>Adicionar à fila</button>
      </div>)}
     </div>
     </div>
