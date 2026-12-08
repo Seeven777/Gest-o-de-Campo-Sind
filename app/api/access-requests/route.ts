@@ -89,7 +89,7 @@ export async function PATCH(request:Request) {
         on conflict(auth_user_id) do nothing returning id
       ), audited as (
         insert into audit_logs(actor_id,action,details)
-        select $2,'access.verified_account_queued',
+        select $2,'access.account_queued',
           jsonb_build_object('request_id',id) from queued returning id
       ) select queued.id from queued join audited on true`,[authUserId,operator.id]);
       if(!rows.length)return NextResponse.json({error:'Conta não encontrada ou já possui solicitação. Atualize a lista.'},{status:409});
