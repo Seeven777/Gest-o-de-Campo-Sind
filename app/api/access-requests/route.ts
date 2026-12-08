@@ -121,6 +121,38 @@ export async function PATCH(request:Request) {
       if(!rows.length)return NextResponse.json({error:'Perfil não elegível, inativo ou já utiliza o cargo informado.'},{status:409});
       return NextResponse.json({ok:true});
     }
+    // Reparo de acesso aprovado sem perfil ativo (ex.: aprovação registrada
+    // sem criar o perfil). Somente administradores, cargo nunca admin, e só
+    // repara quando não existe perfil ativo — nunca duplica acesso.
+    if(action==='repair-profile'){
+      const repairId=String(body.id||'');
+      const repairRole=String(body.role||'agent');
+      if(!validId(repairId)||!isApprovableRole(repairRole))
+        return NextResponse.json({error:'Solicitação inválida.'},{status:400});
+      if((repairRole==='cadastro'||repairRole==='rh')&&!(await isSchemaReady(repairRole==='rh'?'rh':'cadastro')))
+        return NextResponse.json({error:schemaPendingMessage(repairRole==='rh'?'rh':'cadastro')},{status:503});
+      const rows=await db().query(`WITH eligible AS (
+          SELECT id,auth_user_id,full_name FROM access_requests
+          WHERE id=$1 AND status='approved' AND auth_user_id<>$2
+            AND NOT EXISTS(SELECT 1 FROM app_profiles p WHERE p.auth_user_id=access_requests.auth_user_id AND p.is_active=true)
+          FOR UPDATE
+        ), enabled AS (
+          INSERT INTO app_profiles(auth_user_id,full_name,role,is_active)
+          SELECT auth_user_id,full_name,$3,true FROM eligible
+          ON CONFLICT(auth_user_id) DO UPDATE SET full_name=EXCLUDED.full_name,role=EXCLUDED.role,is_active=true
+          WHERE app_profiles.is_active=false AND app_profiles.role<>'admin'
+          RETURNING auth_user_id
+        ), decision AS (
+          UPDATE access_requests SET assigned_role=$3,reviewed_by=$2,reviewed_at=now()
+          FROM enabled WHERE access_requests.id=$1 AND access_requests.auth_user_id=enabled.auth_user_id
+          RETURNING access_requests.id
+        ), audited AS (
+          INSERT INTO audit_logs(actor_id,action,details)
+          SELECT $2,'access.profile_repaired',jsonb_build_object('request_id',id,'role',$3::text) FROM decision RETURNING id
+        ) SELECT decision.id FROM decision JOIN audited ON true`,[repairId,operator.id,repairRole]);
+      if(!rows.length)return NextResponse.json({error:'Não foi possível reparar. A solicitação pode não estar aprovada ou já possuir um perfil ativo.'},{status:409});
+      return NextResponse.json({ok:true});
+    }
     const id = String(body.id||'');
     const role = String(body.role||'agent');
     if (!validId(id) || !['approve','reject'].includes(action) || (action==='approve'&&!isApprovableRole(role)))

@@ -23,3 +23,17 @@ test('perfil oferece recuperação de consulta e não mostra carregamento infini
 
 test('limpeza não permite exclusão com consulta desatualizada ou concorrente',()=>{const ui=read('app/limpeza/page.tsx');assert.match(ui,/current!==epoch.current/);assert.match(ui,/busy\|\|mutationFlight.current\|\|deletionAvailable!==true/);assert.match(ui,/!items.length&&!busy&&!error/);});
 test('pendências distinguem falha e carregamento; equipes não oferecem links antigos de QA',()=>{const ui=read('components/operational-issues.tsx');assert.match(ui,/listError\?<p/);assert.match(ui,/!selected\|\|!data\|\|loading/);assert.doesNotMatch(read('app/equipes/page.tsx'),/qaPreview|RH1/);});
+
+test('acesso aprovado sem perfil pode ser reparado pela administração sem conceder admin',()=>{
+ const api=read('app/api/access-requests/route.ts');
+ assert.match(api,/action==='repair-profile'/);
+ assert.match(api,/status='approved' AND auth_user_id<>\$2/);
+ assert.match(api,/NOT EXISTS\(SELECT 1 FROM app_profiles p WHERE p\.auth_user_id=access_requests\.auth_user_id AND p\.is_active=true\)/);
+ assert.match(api,/'access\.profile_repaired',jsonb_build_object/);
+ assert.match(api,/WHERE app_profiles\.is_active=false AND app_profiles\.role<>'admin'/);
+ const ui=read('app/equipes/page.tsx');
+ assert.match(ui,/status==='approved'&&!profiles\.some\(p=>p\.auth_user_id===r\.auth_user_id&&p\.is_active\)/);
+ assert.match(ui,/Reparar perfil/);
+ assert.match(ui,/action:'repair-profile'/);
+ assert.match(ui,/assigned_role!=='admin'/);
+});
