@@ -13,7 +13,8 @@ const round=(n:number|null):number|null=>n===null?null:Math.round(n*10)/10;
 /** Coordenadas incompletas ou fora da faixa não representam um ponto mapeável. */
 const validCoordinates=(p:Pick<Location,'lat'|'lon'>):boolean=>
  typeof p.lat==='number'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&
- typeof p.lon==='number'&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180;
+ typeof p.lon==='number'&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180&&
+ !(p.lat===0&&p.lon===0);
 export function kmBetween(a:Pick<Location,'lat'|'lon'>,b:Pick<Location,'lat'|'lon'>):number|null{
  const v=[a.lat,a.lon,b.lat,b.lon];
  if(v.some(x=>typeof x!=='number'||!Number.isFinite(x)))return null;
