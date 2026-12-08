@@ -137,18 +137,18 @@ export default function Equipes(){
      </div>)}
     </div>}
    </section>
-   {accountsWithoutRequest.length>0&&<details className="panel staff-verified-collapsible" style={{marginBottom:20}}>
-    <summary><UsersRound size={20}/> Contas cadastradas fora da fila <strong>{accountsWithoutRequest.length}</strong></summary>
-    <div className="staff-verified-content"><h2>Adicionar contas à fila</h2>
-    <p className="muted">Estas contas ainda não têm solicitação de acesso. Adicioná-las à fila não libera o sistema: somente a aprovação de um administrador concede acesso.</p>
-    <div style={{display:'grid',gap:10}}>
+   <details open className="panel staff-verified-collapsible" style={{marginBottom:20}}>
+    <summary><UsersRound size={20}/> Contas do Neon Auth sem solicitação <strong>{accountsWithoutRequest.length}</strong></summary>
+    <div className="staff-verified-content"><h2>Localizar e adicionar uma conta</h2>
+    <p className="muted">Contas criadas no Neon Auth conectado a este ambiente, mas ainda sem solicitação de acesso. Adicionar à fila não libera o sistema: somente a aprovação de um administrador concede acesso.</p>
+    {accountsWithoutRequest.length===0?<p className="empty">Nenhuma conta sem solicitação foi encontrada no Neon Auth conectado ao Horizon. Se a conta aparece no painel do Neon, confirme se esse painel corresponde ao mesmo projeto e ambiente usados pelo Horizon.</p>:<div style={{display:'grid',gap:10}}>
      {accountsWithoutRequest.map(account=><div key={account.auth_user_id} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:12,padding:12,border:'1px solid var(--line)',borderRadius:12}}>
-      <div style={{flex:1,minWidth:180}}><strong>{account.full_name}</strong><small style={{display:'block',marginTop:4}}>{account.email}</small></div>
+      <div style={{flex:1,minWidth:180}}><strong>{account.full_name||'Conta sem nome'}</strong><small style={{display:'block',marginTop:4}}>{account.email}</small></div>
       <button type="button" className="button secondary" disabled={busy!==null} onClick={()=>void queueAccount(account)}>Adicionar à fila</button>
      </div>)}
+    </div>}
     </div>
-    </div>
-   </details>}
+   </details>
    <section className="panel"><div className="panel-title"><div><small>ACESSOS ATIVOS</small><h2>Equipe cadastrada</h2></div><UsersRound size={22} color="#648a76"/></div>
     <div className="tablewrap staff-tablewrap"><table className="staff-table"><thead><tr><th>Pessoa</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Alterar cargo</th></tr></thead><tbody>{profiles.map(p=><tr key={p.auth_user_id}><td data-label="Pessoa"><strong>{p.full_name}</strong></td><td data-label="E-mail">{p.email||'—'}</td><td data-label="Perfil atual">{labels[p.role]}</td><td data-label="Situação"><span className={p.is_active?'pill':'pill warn'}>{p.is_active?'Ativo':'Inativo'}</span></td><td data-label="Alterar cargo" className="staff-editor-cell">
      {p.role==='admin'?<span className="muted">Gerenciado pela administração</span>:
