@@ -25,22 +25,19 @@ export async function GET() {
     if (!user) return NextResponse.json({error:'Entre em sua conta.'}, {status:401});
     const identity = await currentIdentity();
     if (identity?.role === 'admin') {
-      const [requests, profiles, verifiedWithoutRequest] = await Promise.all([
-        db().query(`SELECT r.id,r.auth_user_id,r.email,r.full_name,r.status,r.assigned_role,r.created_at,r.reviewed_at,
-            EXISTS(SELECT 1 FROM neon_auth."user" u WHERE u.id::text=r.auth_user_id AND
-            lower(u.email)=r.email AND u."emailVerified"=true) as email_verified
+      const [requests, profiles, accountsWithoutRequest] = await Promise.all([
+        db().query(`SELECT r.id,r.auth_user_id,r.email,r.full_name,r.status,r.assigned_role,r.created_at,r.reviewed_at
           FROM access_requests r ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 250`),
         db().query(`SELECT p.auth_user_id,p.full_name,p.role,p.is_active,p.created_at,u.email
           FROM app_profiles p LEFT JOIN neon_auth."user" u ON u.id::text=p.auth_user_id
           ORDER BY p.created_at DESC LIMIT 250`),
         db().query(`SELECT u.id::text auth_user_id,u.email,u.name AS full_name
           FROM neon_auth."user" u
-          WHERE u."emailVerified"=true
-            AND NOT EXISTS(SELECT 1 FROM access_requests r WHERE r.auth_user_id=u.id::text)
+          WHERE NOT EXISTS(SELECT 1 FROM access_requests r WHERE r.auth_user_id=u.id::text)
             AND NOT EXISTS(SELECT 1 FROM app_profiles p WHERE p.auth_user_id=u.id::text)
           ORDER BY u."createdAt" DESC LIMIT 100`),
       ]);
-      return NextResponse.json({authorized:true,requests,profiles,verifiedWithoutRequest},{headers:{'Cache-Control':'no-store'}});
+      return NextResponse.json({authorized:true,requests,profiles,accountsWithoutRequest},{headers:{'Cache-Control':'no-store'}});
     }
     const [request] = await db().query(`SELECT status,created_at,reviewed_at FROM access_requests WHERE auth_user_id=$1`,[user.id]);
     return NextResponse.json({request:request||null,authorized:Boolean(identity)}, {headers:{'Cache-Control':'no-store'}});
@@ -74,10 +71,9 @@ export async function PATCH(request:Request) {
     if (operator.role !== 'admin') return NextResponse.json({error:'Somente administradores podem avaliar cadastros.'},{status:403});
     const body = await request.json().catch(()=>({}));
     const action = String(body.action||'');
-    // Quando a pessoa verificou o e-mail no Neon mas não conseguiu iniciar
-    // a sessão para enviar o pedido, o administrador cria somente a SOLICITAÇÃO.
-    // Nenhum acesso é liberado até a aprovação posterior e explícita.
-    if(action==='queue-verified'){
+    // O administrador pode incluir uma conta existente na fila, sem conceder acesso.
+    // A autorização continua dependendo exclusivamente da aprovação administrativa.
+    if(action==='queue-account'){
       const authUserId=String(body.auth_user_id||'');
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(authUserId))
         return NextResponse.json({error:'Conta inválida.'},{status:400});
@@ -85,7 +81,7 @@ export async function PATCH(request:Request) {
         select u.id::text auth_user_id,lower(u.email) email,
          left(nullif(btrim(u.name),''),120) full_name
         from neon_auth."user" u
-        where u.id::text=$1 and u."emailVerified"=true and u.id::text<>$2
+        where u.id::text=$1 and u.id::text<>$2
          and not exists(select 1 from app_profiles p where p.auth_user_id=u.id::text)
       ), queued as (
         insert into access_requests(auth_user_id,email,full_name)
@@ -96,7 +92,7 @@ export async function PATCH(request:Request) {
         select $2,'access.verified_account_queued',
           jsonb_build_object('request_id',id) from queued returning id
       ) select queued.id from queued join audited on true`,[authUserId,operator.id]);
-      if(!rows.length)return NextResponse.json({error:'Conta não encontrada, ainda não verificada ou com solicitação existente. Atualize a lista.'},{status:409});
+      if(!rows.length)return NextResponse.json({error:'Conta não encontrada ou já possui solicitação. Atualize a lista.'},{status:409});
       return NextResponse.json({ok:true,message:'Conta adicionada à fila de aprovação. Selecione o cargo e aprove separadamente.'});
     }
     // Administrador pode remanejar colaboradores já ativos entre funções de trabalho,
@@ -144,7 +140,6 @@ export async function PATCH(request:Request) {
       const rows=await db().query(`WITH eligible AS (
           SELECT id,auth_user_id,full_name FROM access_requests
           WHERE id=$1 AND status='pending' AND auth_user_id<>$2
-            AND EXISTS (SELECT 1 FROM neon_auth."user" u WHERE u.id::text=access_requests.auth_user_id AND u."emailVerified"=true AND lower(u.email)=access_requests.email)
           FOR UPDATE
         ), enabled AS (
           INSERT INTO app_profiles(auth_user_id,full_name,role,is_active)
@@ -160,7 +155,7 @@ export async function PATCH(request:Request) {
           INSERT INTO audit_logs(actor_id,action,details)
           SELECT $2,'access.request_approved',jsonb_build_object('request_id',id,'role',$3::text) FROM decision RETURNING id
         ) SELECT decision.id FROM decision JOIN audited ON true`,[id,operator.id,role]);
-      if (!rows.length) return NextResponse.json({error:'Não foi possível aprovar. Confirme se a conta possui e-mail verificado, se o pedido está pendente e se não existe um perfil ativo ou administrativo.'},{status:409});
+      if (!rows.length) return NextResponse.json({error:'Não foi possível aprovar. Confirme se a solicitação está pendente e se não existe um perfil ativo ou administrativo.'},{status:409});
     }
     return NextResponse.json({ok:true});
   } catch (e) { console.error('[access-requests PATCH]',e instanceof Error?e.message:e);return genericError(); }
