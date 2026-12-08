@@ -42,7 +42,7 @@ export default function Aguardando(){
   try{const result=await authClient.signOut();if(result.error)throw Error('Não foi possível sair da conta. Tente novamente.');clearBrowserVisitDrafts();router.replace('/login');router.refresh();}catch(e){setError(e instanceof Error?e.message:'Não foi possível sair da conta.')}finally{logoutFlight.current=false;setLeaving(false)}
  }
  const heading=loading?'Verificando sua conta...':!signedIn?'Entre para consultar':status==='rejected'?'Solicitação não aprovada.':error?'Não foi possível consultar.':'Aguardando aprovação.';
- const desc=loading?'Estamos verificando a situação do seu cadastro.':!signedIn?'Entre com o e-mail e a senha utilizados no cadastro para acompanhar sua solicitação.':status==='rejected'?'A administração não autorizou este acesso. Procure um administrador para orientação.':error||'Recebemos sua solicitação. Você terá acesso às ferramentas após a aprovação da administração.';
+ const desc=loading?'Estamos verificando a situação do seu cadastro.':!signedIn?'Entre com o e-mail e a senha utilizados no cadastro para acompanhar sua solicitação.':status==='rejected'?'A administração não autorizou este acesso. Procure um administrador para orientação.':error||'Seu cadastro está aguardando a aprovação da administração. O acesso será liberado assim que um administrador aprovar seu perfil.';
  return <AuthShell eyebrow="SOLICITAÇÃO DE ACESSO" title={heading} description={desc}
 >
   {!loading&&signedIn&&!error&&<div className="auth-state-note">
