@@ -45,7 +45,7 @@ export async function POST(req:Request){
       on conflict(auth_user_id) do update set full_name=excluded.full_name,role=excluded.role,is_active=true
       returning auth_user_id
     ) select id from claimed where exists (select 1 from inserted)`,[hash(token),user.id,email]);
-    if(!rows.length) return NextResponse.json({error:'Não foi possível aceitar o convite. Confirme seu e-mail, o prazo e se ele pertence à sua conta.'},{status:403});
+    if(!rows.length) return NextResponse.json({error:'Não foi possível aceitar o convite. Confira o prazo e se ele pertence à sua conta.'},{status:403});
     await db().query(`insert into audit_logs(actor_id,action,details) values($1,'access.invitation_accepted',$2::jsonb)`,[user.id,JSON.stringify({invitation_id:rows[0].id})]);
     return NextResponse.json({ok:true});
   }catch(e){
